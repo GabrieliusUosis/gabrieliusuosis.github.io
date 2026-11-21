@@ -1,1666 +1,1227 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
+  ArrowRight,
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Copy,
+  FileText,
   Github,
   Linkedin,
-  Mail,
-  Phone,
-  ArrowUpRight,
-  Copy,
-  Check,
-  MapPin,
-  GraduationCap,
-  Briefcase,
-  Code2,
-  Cloud,
-  Cpu,
-  Send,
-  Loader2,
-  CheckCircle2,
-  Menu,
-  X,
-  ExternalLink,
-  Sun,
-  Moon,
-  FileText,
-  Terminal,
-  ShieldCheck,
-  Zap,
-  Network,
-  ChevronRight
+  Mail
 } from 'lucide-react';
 
 // ============================================================================
-// PROJECT & PROFILE DATA
+// CONTENT DATA (British English, zero numbers/metrics, no hobbies or phone)
 // ============================================================================
 
-export interface ProjectDetail {
+const EMAIL_ADDRESS = 'gabrieliusuosis@proton.me';
+const GITHUB_URL = 'https://github.com/GabrieliusUosis';
+const LINKEDIN_URL = 'https://linkedin.com/in/gabrielius-uo';
+const CV_URL = './gabrielius_uosis_cv.pdf';
+const ASH_LANG_REPO = 'https://github.com/GabrieliusUosis/ash-lang';
+
+interface ProjectCardItem {
   id: string;
   title: string;
-  category: 'systems' | 'compilers' | 'fullstack' | 'hackathon';
-  badge: string;
-  tagline: string;
-  period: string;
-  accent: 'sage' | 'terracotta' | 'sky' | 'amber';
-  githubUrl: string;
-  liveUrl?: string;
-  techTags: string[];
-  metrics: { label: string; value: string }[];
-  overview: string;
-  architecture: string[];
-  challenges: string[];
+  tag: string;
+  summary: string;
+  stack: string;
+  repoUrl?: string;
+  repoPlaceholder?: string;
+  cardBg: string;
+  accentColor: string;
 }
 
-export const projectsData: ProjectDetail[] = [
+const PROJECTS: ProjectCardItem[] = [
   {
-    id: 'ash-lang',
-    title: 'ash-lang: DSL for Formal Models of Computation',
-    category: 'compilers',
-    badge: 'Final Year Project @ Loughborough',
-    tagline:
-      'A custom Domain-Specific Language for defining, validating, and simulating DFAs, NFAs, and Regular Expressions without boilerplate.',
-    period: 'Sep 2026 - Present',
-    accent: 'terracotta',
-    githubUrl: 'https://github.com/GabrieliusUosis/ash-lang',
-    techTags: ['Python', 'ANTLR4', 'Compiler Design', 'Semantic Analysis', 'Automata Theory', 'Pytest'],
-    metrics: [
-      { label: 'Frontend', value: 'ANTLR4 Grammar' },
-      { label: 'Transition Lookup', value: 'O(1) Hash Table' },
-      { label: 'Models Supported', value: 'DFA, NFA, Regex' },
-      { label: 'Validation', value: 'Static Determinism' }
-    ],
-    overview:
-      'Visual automata simulators are great for learning but lack scripting and version control, while general-purpose Python libraries require verbose nested dictionaries. ash-lang bridges that gap by making DFAs, NFAs, and Regular Expressions first-class syntax that can be statically checked, simulated, and exported to Graphviz DOT.',
-    architecture: [
-      'ANTLR4 Lexer & Parser (AutomataLexer.g4 / AutomataParser.g4): Tokenizes and parses .ash source files using a custom StrictErrorListener that reports exact line and column numbers on syntax errors.',
-      'Semantic Analysis Pass (SemanticAnalyser.py): Walks the parse tree before runtime to catch duplicate states or symbols, undeclared start/accept states, invalid transitions, and DFA determinism violations.',
-      'DFA Simulation Runtime (dfa.py): Compiles transitions into an O(1) lookup dictionary {(source, symbol): target} and supports step-by-step execution traces on input strings.',
-      'Transformation & Export Pipeline: Designed around standard automata algorithms (Thompson’s Construction, Subset Construction, Hopcroft’s minimization) and DOT graph generation.'
-    ],
-    challenges: [
-      'Built static semantic checks that verify DFA determinism (ensuring no state has duplicate outgoing transitions for the same symbol) before any simulation runs.',
-      'Designed a clean, readable block grammar for state machines while keeping error messages clear and specific to the offending line.'
-    ]
+    id: 'greenplants',
+    title: 'GreenPlants',
+    tag: 'Mobile App',
+    summary:
+      'A mobile app I built in Android Studio to track and look after houseplants, managing watering schedules and care routines.',
+    stack: 'Kotlin · Android Studio',
+    repoPlaceholder: 'Link coming soon',
+    cardBg: '#D1FAE5',
+    accentColor: '#065F46'
   },
   {
-    id: 'pulse-lan',
-    title: 'PulseLAN: Peer-to-Peer LAN Video Streaming & File Drop',
-    category: 'systems',
-    badge: 'Local Networking / WebRTC',
-    tagline:
-      'Browser-to-browser file transfer and real-time video streaming over local Wi-Fi using WebRTC DataChannels and a Service Worker.',
-    period: 'Nov 2026',
-    accent: 'sky',
-    githubUrl: 'https://github.com/GabrieliusUosis/pulseLAN',
-    techTags: ['JavaScript', 'WebRTC DataChannels', 'Node.js', 'Service Workers', 'HTTP 206', 'WebSockets'],
-    metrics: [
-      { label: 'Dependencies', value: '0 (Standard Lib)' },
-      { label: 'Chunk Size', value: '64 KB Slices' },
-      { label: 'File Size', value: '4GB+ Supported' },
-      { label: 'Video Seeking', value: 'HTTP 206 Ranges' }
-    ],
-    overview:
-      'A local-network file sharing and video streaming tool that transfers files directly between browsers over LAN without uploading anything to the cloud. Drop a large video file into one browser and another device on the same network can immediately stream and scrub through it.',
-    architecture: [
-      'Zero-Dependency Node.js Signaling Server: Uses built-in Node modules (http, crypto, os, fs) to handle RFC 6455 WebSocket handshakes and relay WebRTC SDP offers and ICE candidates. No file data touches the server.',
-      'Service Worker HTTP 206 Streamer: Intercepts <video> requests to /p2p-stream/..., reads the HTTP Range: bytes=start-end header, and fetches the needed byte slices from the peer over WebRTC.',
-      '64KB Slicing & Backpressure: Reads multi-gigabyte files on demand with File.slice() and pauses sending when channel.bufferedAmount exceeds 4MB, resuming on bufferedamountlow.'
-    ],
-    challenges: [
-      'Prevented browser memory crashes on multi-gigabyte transfers by streaming 64KB slices on demand and respecting WebRTC buffer backpressure.',
-      'Connected HTML5 video timeline scrubbing to asynchronous WebRTC data channels by translating HTTP 206 partial content requests inside a Service Worker.'
-    ]
+    id: 'pulselan',
+    title: 'PulseLAN',
+    tag: 'Local Networking',
+    summary:
+      'A peer-to-peer file sharing and video streaming app over local Wi-Fi. Drop a video into one browser and another device on the same network can start watching and scrubbing through the timeline straight away using WebRTC and a Service Worker without uploading files to the cloud.',
+    stack: 'JavaScript · WebRTC · Service Workers · Node.js',
+    repoUrl: 'https://github.com/GabrieliusUosis/pulseLAN',
+    cardBg: '#E0F2FE',
+    accentColor: '#075985'
   },
   {
-    id: 'project-management-dashboard',
-    title: 'Full-Stack Project Management Dashboard',
-    category: 'fullstack',
-    badge: 'Academic Project @ Loughborough',
-    tagline:
-      'A full-stack project and task management web application built with React, Node.js, and PostgreSQL, hosted on Google Cloud.',
-    period: 'Sep 2025 - Mar 2026',
-    accent: 'sage',
-    githubUrl: 'https://github.com/GabrieliusUosis',
-    techTags: ['React', 'Node.js', 'PostgreSQL', 'Google Cloud Platform (GCP)', 'Linux VM', 'REST APIs'],
-    metrics: [
-      { label: 'REST Endpoints', value: '20+ Routes' },
-      { label: 'Avg Query Time', value: '<100ms' },
-      { label: 'Simulated Load', value: '500+ Users' },
-      { label: 'Uptime on GCP', value: '99.99%' }
-    ],
-    overview:
-      'A full-stack web application designed for managing team projects, tasks, and workflows. Built with a React frontend, a Node.js REST API, and a PostgreSQL database deployed on a Google Cloud Linux VM.',
-    architecture: [
-      'PostgreSQL Database on GCP: Configured and managed a 50GB PostgreSQL instance running on a scalable Linux VM on Google Cloud Platform.',
-      'RESTful Backend API: Implemented 20+ endpoints in Node.js connecting the React interface with the database, keeping average query response times under 100ms.',
-      'Concurrent Workload Testing: Structured queries and connection pooling to support a simulated workload of 500+ concurrent users.'
-    ],
-    challenges: [
-      'Kept API response times under 100ms across 20+ endpoints by indexing foreign keys and optimizing SQL joins.',
-      'Configured Linux VM process management and database backups on GCP to maintain reliable uptime.'
-    ]
+    id: 'dashboard',
+    title: 'Project Management Dashboard',
+    tag: 'Full-Stack Web',
+    summary:
+      'A full-stack web application for organising team projects and tasks, built with a React frontend, a Node.js backend API, and a PostgreSQL database hosted on a Google Cloud Linux VM.',
+    stack: 'React · Node.js · PostgreSQL · Google Cloud Platform',
+    repoUrl: 'https://github.com/GabrieliusUosis',
+    cardBg: '#F3E8FF',
+    accentColor: '#6B21A8'
   },
   {
-    id: 'edi-voice-tool',
-    title: 'Real-Time Voice-Changing EDI Tool',
-    category: 'hackathon',
-    badge: 'Loughborough Hackathon — 2nd Place (of 15)',
-    tagline:
-      'Real-time voice modulation tool built to reduce unconscious bias during technical interviews using the ElevenLabs API.',
-    period: 'Sep 2025 - Oct 2025',
-    accent: 'amber',
-    githubUrl: 'https://github.com/GabrieliusUosis/Included-Without-Limitations',
-    techTags: ['Python', 'ElevenLabs API', 'Real-Time Audio', 'WebSockets'],
-    metrics: [
-      { label: 'Result', value: '2nd Place / 15 Teams' },
-      { label: 'Audio Latency', value: '<200ms' },
-      { label: 'Team Size', value: '4 Students' },
-      { label: 'Integration', value: 'ElevenLabs API' }
-    ],
-    overview:
-      'Built in a team of 4 at the Loughborough Hackathon, where we placed 2nd out of 15 teams. The tool transforms a candidate’s voice in real time during remote interviews so interviewers evaluate answers without demographic bias.',
-    architecture: [
-      'Audio Capture & Streaming: Captures live microphone input in small audio frames and streams them for processing.',
-      'ElevenLabs Speech Transformation: Integrates the ElevenLabs API to convert speech in real time while keeping latency under 200ms.',
-      'Interview Interface: Clean call interface allowing candidates and interviewers to speak naturally with minimal delay.'
-    ],
-    challenges: [
-      'Tuned chunk sizes and streaming buffers to keep end-to-end voice transformation latency under 200ms so conversation felt natural.',
-      'Coordinated API integration and audio playback across a team of 4 within a tight hackathon deadline.'
-    ]
+    id: 'voice-edi',
+    title: 'Voice-Changing Interview Tool',
+    tag: 'Loughborough Hackathon',
+    summary:
+      "Built for the Loughborough Hackathon to help reduce unconscious bias during remote interviews. It takes live microphone audio and transforms the speaker's voice in real time using the ElevenLabs API.",
+    stack: 'Python · ElevenLabs API · WebSockets',
+    repoUrl: 'https://github.com/GabrieliusUosis/Included-Without-Limitations',
+    cardBg: '#FEF3C7',
+    accentColor: '#92400E'
   },
   {
-    id: 'meta-math-solver',
+    id: 'meta-math',
     title: 'Algorithmic Math Solver',
-    category: 'hackathon',
-    badge: 'Meta Hackathon UK — 3rd Place (of 20+)',
-    tagline:
-      'Python algorithms written to solve 15 complex mathematical and algorithmic problems under strict competition time limits.',
-    period: 'Nov 2025 - Dec 2025',
-    accent: 'terracotta',
-    githubUrl: 'https://github.com/GabrieliusUosis',
-    techTags: ['Python', 'Algorithms', 'Dynamic Programming', 'Combinatorics', 'Optimization'],
-    metrics: [
-      { label: 'Result', value: '3rd Place / 20+ Teams' },
-      { label: 'Problems Solved', value: '15 Problems' },
-      { label: 'Language', value: 'Python' },
-      { label: 'Format', value: 'Timed Competition' }
-    ],
-    overview:
-      'Competed at the Meta Hackathon in the UK against a cohort of 20+ teams, finishing in 3rd place by writing fast Python solutions to 15 difficult mathematical and algorithmic problems.',
-    architecture: [
-      'Algorithmic Problem Solving: Used dynamic programming, graph search, and number theory reductions to avoid brute-force timeouts.',
-      'Runtime Optimization: Profiled bottlenecks and used efficient data structures in Python to stay within strict execution time limits.'
-    ],
-    challenges: [
-      'Reduced exponential search spaces on large inputs so all 15 solutions finished within the judge time limits.',
-      'Worked quickly under competition pressure to translate mathematical problem statements into working, tested Python code.'
-    ]
-  },
-  {
-    id: 'adapt-mobile',
-    title: 'Adapt — Student Revision Mobile App',
-    category: 'fullstack',
-    badge: 'Software Internship',
-    tagline:
-      'Built core UI modules and interactive quiz features in JavaScript and React Native for a revision app with 10,000+ active users.',
-    period: 'Feb 2020 - May 2020',
-    accent: 'sage',
-    githubUrl: 'https://github.com/GabrieliusUosis',
-    techTags: ['JavaScript', 'React Native', 'Mobile UI', 'Git'],
-    metrics: [
-      { label: 'Active Users', value: '10,000+ Students' },
-      { label: 'Stack', value: 'React Native & JS' },
-      { label: 'Role', value: 'Software Intern' },
-      { label: 'Location', value: 'London, UK' }
-    ],
-    overview:
-      'Worked as a Software Intern at Adapt in London, building core UI screens and interactive quiz features for a mobile revision application used by over 10,000 GCSE and A-Level students.',
-    architecture: [
-      'React Native UI Modules: Built reusable cross-platform screens and components in JavaScript and React Native.',
-      'Interactive Quiz Flows: Implemented quiz state handling, score summaries, and interactive revision cards.'
-    ],
-    challenges: [
-      'Made sure UI transitions and quiz interactions stayed smooth across different iOS and Android screen sizes.',
-      'Collaborated with the development team using Git to ship features to 10,000+ active student users.'
-    ]
-  }
-];
-
-export const skillsCategories = [
-  {
-    id: 'languages',
-    name: 'Languages',
-    description: 'Languages I use for coursework, side projects, and scripting',
-    icon: Code2,
-    skills: ['Python', 'Java', 'Kotlin', 'JavaScript', 'SQL', 'PHP', 'HTML / CSS']
-  },
-  {
-    id: 'web-frameworks',
-    name: 'Frameworks & Web',
-    description: 'Frontend, backend, and real-time browser APIs',
-    icon: Network,
-    skills: ['React', 'React Native', 'Node.js', 'REST APIs', 'WebRTC', 'WebSockets', 'Service Workers']
-  },
-  {
-    id: 'cloud-tools',
-    name: 'Cloud, Databases & Tools',
-    description: 'Database hosting, Linux environments, and version control',
-    icon: Cloud,
-    skills: ['PostgreSQL', 'Google Cloud Platform (GCP)', 'Linux', 'Git & GitHub', 'ANTLR4', 'Pytest']
-  },
-  {
-    id: 'cs-topics',
-    name: 'Computer Science Modules',
-    description: 'Key areas covered at Loughborough University',
-    icon: Cpu,
-    skills: [
-      'Software Engineering',
-      'Algorithms Analysis',
-      'Formal Methods',
-      'Theory of Computation',
-      'Distributed Systems',
-      'Databases',
-      'Cloud Computing',
-      'Robotics'
-    ]
-  }
-];
-
-export const timelineEvents = [
-  {
-    id: 'loughborough',
-    role: 'BSc (Hons) Computer Science',
-    organization: 'Loughborough University',
-    location: 'Loughborough, UK',
-    period: 'Sep 2024 — Jun 2027',
-    badge: 'Undergraduate Degree',
+    tag: 'Meta Hackathon UK',
     summary:
-      'Studying Computer Science. Relevant modules include Software Engineering, Algorithms Analysis, Cloud Computing, Formal Methods, Theory of Computation, Databases, Distributed Systems, and Robotics.',
-    tags: ['Software Engineering', 'Algorithms Analysis', 'Formal Methods', 'Distributed Systems']
-  },
-  {
-    id: 'meta-hackathon',
-    role: 'Algorithmic Math Solver (3rd Place)',
-    organization: 'Meta Hackathon',
-    location: 'UK',
-    period: 'Nov 2025 — Dec 2025',
-    badge: '3rd Place / 20+ Teams',
-    summary:
-      'Wrote Python algorithms to solve 15 complex mathematical problems under strict time constraints, finishing 3rd against a cohort of 20+ teams.',
-    tags: ['Python', 'Algorithms', 'Problem Solving']
-  },
-  {
-    id: 'loughborough-hackathon',
-    role: 'Voice-Changing EDI Tool (2nd Place)',
-    organization: 'Loughborough Hackathon',
-    location: 'Loughborough, UK',
-    period: 'Sep 2025 — Oct 2025',
-    badge: '2nd Place / 15 Teams',
-    summary:
-      'Designed a system in a team of 4 that lets users change their voice in real time to prevent bias during interviews. Integrated the ElevenLabs API with sub-200ms latency.',
-    tags: ['ElevenLabs API', 'Python', 'Real-Time Audio']
-  },
-  {
-    id: 'gordons',
-    role: 'Waiter',
-    organization: "Gordon's Wine Bar",
-    location: 'London, UK',
-    period: 'Sep 2022 — Present',
-    badge: 'Part-Time Work',
-    summary:
-      'Manage high-volume service of 350+ covers per shift and process 400+ daily transactions across peak periods at London’s oldest wine bar.',
-    tags: ['Teamwork', 'Fast-Paced Environment', 'Customer Service']
+      'Built for the Meta Hackathon UK, using Python algorithms and dynamic programming to solve timed mathematical challenges.',
+    stack: 'Python · Algorithms',
+    cardBg: '#FFE4E6',
+    accentColor: '#9F1239'
   },
   {
     id: 'adapt',
-    role: 'Software Intern',
-    organization: 'Adapt (App Development)',
-    location: 'London, UK',
-    period: 'Feb 2020 — May 2020',
-    badge: '10,000+ Active Users',
+    title: 'Adapt Student Revision App',
+    tag: 'Software Internship',
     summary:
-      'Programmed core UI modules and interactive quiz features for a student revision mobile application using JavaScript and React Native, supporting over 10,000 active users.',
-    tags: ['JavaScript', 'React Native', 'Mobile UI']
+      'Worked as a software intern in London building React Native screens and interactive quiz features for a student revision mobile app.',
+    stack: 'JavaScript · React Native',
+    cardBg: '#CCFBF1',
+    accentColor: '#115E59'
+  }
+];
+
+interface ExperienceEntry {
+  role: string;
+  org: string;
+  detail: string;
+}
+
+const EXPERIENCE: ExperienceEntry[] = [
+  {
+    role: 'BSc (Hons) Computer Science',
+    org: 'Loughborough University',
+    detail:
+      'Modules include Software Engineering, Algorithms Analysis, Formal Methods, Theory of Computation, Distributed Systems, Databases, Cloud Computing, and Robotics.'
   },
   {
-    id: 'moj',
+    role: 'Waiter',
+    org: "Gordon's Wine Bar, London",
+    detail:
+      'Managing busy floor service and customer transactions at a central London wine bar.'
+  },
+  {
+    role: 'Software Intern',
+    org: 'Adapt, London',
+    detail:
+      'Built core UI modules and interactive quiz features in React Native and JavaScript.'
+  },
+  {
     role: 'Work Experience',
-    organization: 'Ministry of Justice',
-    location: 'London, UK',
-    period: 'Sep 2019 — Feb 2020',
-    badge: 'Public Sector',
-    summary:
-      'Evaluated internal HR frameworks affecting 500+ department staff and delivered policy recommendations resulting in a 15% increase in accessibility compliance. Ran 3 cross-department workshops for 200+ participants.',
-    tags: ['Accessibility', 'Workshops', 'Policy Review']
+    org: 'Ministry of Justice, London',
+    detail:
+      'Reviewed internal HR frameworks to improve accessibility compliance and helped run cross-department workshops.'
   }
 ];
 
 // ============================================================================
-// MAIN APPLICATION COMPONENT
+// ASH-LANG DFA SIMULATOR DEFINITIONS (Exact models from demo.ash)
+// ============================================================================
+
+type AshMachineKey = 'DivisibleByThree' | 'EndsWithZero' | 'EvenZeros';
+
+interface AshTransition {
+  from: string;
+  to: string;
+  sym: string;
+  type: 'loop' | 'top' | 'bot';
+  lineIdx: number;
+}
+
+interface AshMachine {
+  desc: string;
+  start: string;
+  accept: string[];
+  states: { id: string; x: number; y: number }[];
+  transitions: AshTransition[];
+  codeLines: string[];
+}
+
+const ASH_MACHINES: Record<AshMachineKey, AshMachine> = {
+  DivisibleByThree: {
+    desc: 'Accepts binary strings divisible by three (states track remainder).',
+    start: 'r0',
+    accept: ['r0'],
+    states: [
+      { id: 'r0', x: 65, y: 78 },
+      { id: 'r1', x: 175, y: 78 },
+      { id: 'r2', x: 285, y: 78 }
+    ],
+    transitions: [
+      { from: 'r0', to: 'r0', sym: '0', type: 'loop', lineIdx: 6 },
+      { from: 'r0', to: 'r1', sym: '1', type: 'top', lineIdx: 7 },
+      { from: 'r1', to: 'r2', sym: '0', type: 'top', lineIdx: 8 },
+      { from: 'r1', to: 'r0', sym: '1', type: 'bot', lineIdx: 9 },
+      { from: 'r2', to: 'r1', sym: '0', type: 'bot', lineIdx: 10 },
+      { from: 'r2', to: 'r2', sym: '1', type: 'loop', lineIdx: 11 }
+    ],
+    codeLines: [
+      'dfa DivisibleByThree {',
+      '    states: r0, r1, r2',
+      '    alphabet: "0", "1"',
+      '    start: r0',
+      '    accept: r0',
+      '    transitions: {',
+      '        r0 -> r0: "0"',
+      '        r0 -> r1: "1"',
+      '        r1 -> r2: "0"',
+      '        r1 -> r0: "1"',
+      '        r2 -> r1: "0"',
+      '        r2 -> r2: "1"',
+      '    }',
+      '}'
+    ]
+  },
+  EndsWithZero: {
+    desc: 'Accepts binary strings ending in "0".',
+    start: 's0',
+    accept: ['s1'],
+    states: [
+      { id: 's0', x: 110, y: 78 },
+      { id: 's1', x: 245, y: 78 }
+    ],
+    transitions: [
+      { from: 's0', to: 's1', sym: '0', type: 'top', lineIdx: 6 },
+      { from: 's0', to: 's0', sym: '1', type: 'loop', lineIdx: 7 },
+      { from: 's1', to: 's1', sym: '0', type: 'loop', lineIdx: 8 },
+      { from: 's1', to: 's0', sym: '1', type: 'bot', lineIdx: 9 }
+    ],
+    codeLines: [
+      'dfa EndsWithZero {',
+      '    states: s0, s1',
+      '    alphabet: "0", "1"',
+      '    start: s0',
+      '    accept: s1',
+      '    transitions: {',
+      '        s0 -> s1: "0"',
+      '        s0 -> s0: "1"',
+      '        s1 -> s1: "0"',
+      '        s1 -> s0: "1"',
+      '    }',
+      '}'
+    ]
+  },
+  EvenZeros: {
+    desc: 'Accepts binary strings containing an even count of "0"s.',
+    start: 'q_even',
+    accept: ['q_even'],
+    states: [
+      { id: 'q_even', x: 110, y: 78 },
+      { id: 'q_odd', x: 245, y: 78 }
+    ],
+    transitions: [
+      { from: 'q_even', to: 'q_odd', sym: '0', type: 'top', lineIdx: 6 },
+      { from: 'q_even', to: 'q_even', sym: '1', type: 'loop', lineIdx: 7 },
+      { from: 'q_odd', to: 'q_even', sym: '0', type: 'bot', lineIdx: 8 },
+      { from: 'q_odd', to: 'q_odd', sym: '1', type: 'loop', lineIdx: 9 }
+    ],
+    codeLines: [
+      'dfa EvenZeros {',
+      '    states: q_even, q_odd',
+      '    alphabet: "0", "1"',
+      '    start: q_even',
+      '    accept: q_even',
+      '    transitions: {',
+      '        q_even -> q_odd: "0"',
+      '        q_even -> q_even: "1"',
+      '        q_odd -> q_even: "0"',
+      '        q_odd -> q_odd: "1"',
+      '    }',
+      '}'
+    ]
+  }
+};
+
+const CHAPTERS = [
+  { id: 0, label: 'Intro', nextLabel: 'ash-lang Demo' },
+  { id: 1, label: 'ash-lang Demo', nextLabel: 'Projects' },
+  { id: 2, label: 'Projects', nextLabel: 'Experience & Contact' },
+  { id: 3, label: 'Experience & Contact', nextLabel: '' }
+];
+
+// ============================================================================
+// MAIN APPLICATION
 // ============================================================================
 
 export default function App() {
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('theme');
-      if (saved) return saved === 'dark';
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-    return false;
-  });
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const chapterRefs = useRef<(HTMLElement | null)[]>([]);
 
-  const [activeNav, setActiveNav] = useState<string>('about');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [activeDetailProject, setActiveDetailProject] = useState<ProjectDetail | null>(null);
+  const [activeChapter, setActiveChapter] = useState<number>(0);
   const [copiedEmail, setCopiedEmail] = useState<boolean>(false);
 
-  // Interactive Card Selection on Hero
-  const [heroCardTab, setHeroCardTab] = useState<'education' | 'stack' | 'background'>('education');
+  // ash-lang interactive DFA state
+  const [ashKey, setAshKey] = useState<AshMachineKey>('DivisibleByThree');
+  const [ashInput, setAshInput] = useState<string>('110');
+  const [ashStep, setAshStep] = useState<number>(0);
+  const [ashState, setAshState] = useState<string>('r0');
+  const [ashLastEdge, setAshLastEdge] = useState<AshTransition | null>(null);
+  const [ashTrace, setAshTrace] = useState<string[]>([]);
+  const [ashError, setAshError] = useState<string | null>(null);
 
-  // Code & Architecture preview tab
-  const [activeSandboxTab, setActiveSandboxTab] = useState<'ashlang' | 'pulselan'>('ashlang');
-
-  // Contact form state
-  const [formData, setFormData] = useState({ name: '', email: '', message: '' });
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [submitSuccess, setSubmitSuccess] = useState<boolean>(false);
-
-  // Sync dark mode class to html element
-  useEffect(() => {
-    const root = document.documentElement;
-    if (isDarkMode) {
-      root.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      root.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
+  const jumpToChapter = useCallback((idx: number) => {
+    const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
+    const el = chapterRefs.current[clamped];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
     }
-  }, [isDarkMode]);
+  }, []);
 
-  // Scrollspy observer
+  // Track active chapter on horizontal scroll
   useEffect(() => {
-    const sections = ['about', 'projects', 'architecture', 'skills', 'experience', 'contact'];
+    const track = trackRef.current;
+    if (!track) return;
+
     const handleScroll = () => {
-      const scrollPos = window.scrollY + 220;
-      for (const section of sections) {
-        const el = document.getElementById(section);
-        if (el) {
-          const top = el.offsetTop;
-          const height = el.offsetHeight;
-          if (scrollPos >= top && scrollPos < top + height) {
-            setActiveNav(section);
-            break;
-          }
+      const width = track.clientWidth || 1;
+      const idx = Math.round(track.scrollLeft / width);
+      setActiveChapter(Math.max(0, Math.min(CHAPTERS.length - 1, idx)));
+    };
+
+    track.addEventListener('scroll', handleScroll, { passive: true });
+    return () => track.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Mouse wheel vertical -> horizontal translation (preserving vertical scroll when content overflows)
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+
+      const hasVerticalOverflow =
+        document.documentElement.scrollHeight > window.innerHeight + 6;
+      const scrollingDown = e.deltaY > 0;
+      const scrollingUp = e.deltaY < 0;
+      const atTop = window.scrollY <= 1;
+      const atBottom =
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+
+      if (hasVerticalOverflow) {
+        if ((scrollingDown && !atBottom) || (scrollingUp && !atTop)) {
+          return;
         }
       }
+
+      e.preventDefault();
+      track.scrollLeft += e.deltaY * 1.15;
     };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+
+    track.addEventListener('wheel', handleWheel, { passive: false });
+    return () => track.removeEventListener('wheel', handleWheel);
   }, []);
+
+  // Keyboard Left / Right arrow navigation across chapters
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        jumpToChapter(activeChapter + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        jumpToChapter(activeChapter - 1);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeChapter, jumpToChapter]);
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText('gabrieliusuosis@gmail.com');
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2600);
+      await navigator.clipboard.writeText(EMAIL_ADDRESS);
     } catch {
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2600);
+      const ta = document.createElement('textarea');
+      ta.value = EMAIL_ADDRESS;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
     }
+    setCopiedEmail(true);
+    setTimeout(() => setCopiedEmail(false), 2400);
   };
 
-  const scrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
-    e.preventDefault();
-    setMobileMenuOpen(false);
-    if (targetId === 'top') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  // ============================================================================
+  // ASH-LANG SIMULATOR CONTROLS
+  // ============================================================================
+
+  const resetAsh = useCallback(
+    (machineOverride?: AshMachineKey) => {
+      const key = machineOverride ?? ashKey;
+      const m = ASH_MACHINES[key];
+      setAshStep(0);
+      setAshState(m.start);
+      setAshLastEdge(null);
+      setAshTrace([]);
+      setAshError(null);
+    },
+    [ashKey]
+  );
+
+  const handleSelectMachine = (key: AshMachineKey) => {
+    setAshKey(key);
+    resetAsh(key);
+  };
+
+  const handleInputChange = (val: string) => {
+    setAshInput(val);
+    resetAsh();
+  };
+
+  const stepAsh = () => {
+    const m = ASH_MACHINES[ashKey];
+    const str = ashInput.trim();
+    if (ashError || ashStep >= str.length) return;
+    const sym = str[ashStep];
+    if (sym !== '0' && sym !== '1') {
+      setAshError(`Symbol '${sym}' is not in the alphabet {"0", "1"}`);
       return;
     }
-    const element = document.getElementById(targetId);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      setActiveNav(targetId);
-    }
+    const edge = m.transitions.find((t) => t.from === ashState && t.sym === sym);
+    if (!edge) return;
+    setAshLastEdge(edge);
+    setAshTrace((prev) => [...prev, `${ashState} --(${sym})--> ${edge.to}`]);
+    setAshState(edge.to);
+    setAshStep((prev) => prev + 1);
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
-    if (!formData.name.trim()) errors.name = 'Please enter your name';
-    if (!formData.email.trim()) errors.email = 'Please enter your email';
-    else if (!/^\S+@\S+\.\S+$/.test(formData.email)) errors.email = 'Please enter a valid email';
-    if (!formData.message.trim() || formData.message.trim().length < 8) {
-      errors.message = 'Please write a short message';
+  const runAsh = () => {
+    const m = ASH_MACHINES[ashKey];
+    const str = ashInput.trim();
+    let curState = m.start;
+    let lastEdge: AshTransition | null = null;
+    const trace: string[] = [];
+    let err: string | null = null;
+    let completedSteps = 0;
+
+    for (let i = 0; i < str.length; i++) {
+      const sym = str[i];
+      if (sym !== '0' && sym !== '1') {
+        err = `Symbol '${sym}' is not in the alphabet {"0", "1"}`;
+        break;
+      }
+      const edge = m.transitions.find((t) => t.from === curState && t.sym === sym);
+      if (!edge) break;
+      lastEdge = edge;
+      trace.push(`${curState} --(${sym})--> ${edge.to}`);
+      curState = edge.to;
+      completedSteps++;
     }
 
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-
-    setIsSubmitting(true);
-    setFormErrors({});
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setSubmitSuccess(true);
-      setFormData({ name: '', email: '', message: '' });
-    }, 700);
+    setAshStep(completedSteps);
+    setAshState(curState);
+    setAshLastEdge(lastEdge);
+    setAshTrace(trace);
+    setAshError(err);
   };
 
-  const filteredProjects =
-    selectedCategory === 'all'
-      ? projectsData
-      : projectsData.filter((p) => p.category === selectedCategory);
+  const currentMachine = ASH_MACHINES[ashKey];
+  const trimmedInput = ashInput.trim();
+  const isFinished = ashStep >= trimmedInput.length && !ashError;
+  const isAccepted = currentMachine.accept.includes(ashState);
+
+  const stateMap: Record<string, { id: string; x: number; y: number }> = {};
+  currentMachine.states.forEach((s) => {
+    stateMap[s.id] = s;
+  });
 
   return (
-    <div
-      className={`min-h-screen selection:bg-[#2d5a43] selection:text-white ${
-        isDarkMode ? 'dark bg-[#0c0e12] text-[#f4f4f5]' : 'bg-[#faf8f5] text-[#18181b]'
-      }`}
-    >
-      {/* Clean background with subtle architectural grid */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        <div className="absolute inset-0 bg-blueprint-grid opacity-80" />
-        <div className="absolute top-0 left-0 right-0 h-[480px] bg-dot-matrix opacity-40" />
-      </div>
-
-      {/* ===================================================================
-          1. NAVIGATION BAR
-      =================================================================== */}
-      <header className="fixed top-4 left-0 right-0 z-50 px-4 sm:px-6 flex justify-center">
-        <nav
-          aria-label="Primary Navigation"
-          className="w-full max-w-5xl rounded-full bg-white/85 dark:bg-[#14171d]/90 backdrop-blur-md border border-stone-200/90 dark:border-[#262a34] shadow-[0_4px_24px_rgba(0,0,0,0.05)] px-4 py-2 flex items-center justify-between transition-all"
-        >
-          <a
-            href="#top"
-            onClick={(e) => scrollToSection(e, 'top')}
-            className="flex items-center gap-2.5 pl-1 pr-3 py-1 rounded-full hover:bg-stone-100 dark:hover:bg-white/5 transition-colors group"
+    <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-900">
+      {/* =====================================================================
+          TOP NAVIGATION BAR
+      ===================================================================== */}
+      <header className="sticky top-0 z-40 h-14 bg-zinc-950 text-white border-b border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => jumpToChapter(0)}
+            className="font-bold text-sm tracking-tight hover:text-[#FACC15] transition-colors"
           >
-            <div className="w-8 h-8 rounded-full overflow-hidden border border-stone-300 dark:border-stone-700 shrink-0 bg-stone-200">
-              <img
-                src="./avatar.jpg"
-                alt="Gabrielius Uosis"
-                className="w-full h-full object-cover object-top"
-                onError={(e) => {
-                  e.currentTarget.src = 'https://avatars.githubusercontent.com/u/209792310?v=4';
-                }}
-              />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-bold text-sm tracking-tight leading-tight group-hover:text-[#2d5a43] dark:group-hover:text-[#7fd8ab] transition-colors">
-                Gabrielius Uosis
-              </span>
-              <span className="text-[10px] text-stone-500 dark:text-stone-400 font-mono">
-                BSc CS @ Loughborough
-              </span>
-            </div>
+            Gabrielius Uosis
+          </button>
+          <span className="hidden md:inline text-xs text-zinc-400">
+            · Scroll sideways or pick a page
+          </span>
+        </div>
+
+        <nav className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto" aria-label="Page chapters">
+          {CHAPTERS.map((ch) => {
+            const active = activeChapter === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                onClick={() => jumpToChapter(ch.id)}
+                className={`px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                  active
+                    ? 'bg-white text-zinc-950'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {ch.label}
+              </button>
+            );
+          })}
+          <a
+            href={CV_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ml-1 sm:ml-2 px-3 py-1 rounded-full text-xs font-bold bg-[#FACC15] text-zinc-950 hover:opacity-90 whitespace-nowrap"
+          >
+            CV (PDF) ↗
           </a>
-
-          {/* Desktop Nav Links */}
-          <div className="hidden lg:flex items-center gap-1">
-            {[
-              { id: 'about', label: 'About' },
-              { id: 'projects', label: 'Projects' },
-              { id: 'architecture', label: 'Code & Demos' },
-              { id: 'skills', label: 'Skills' },
-              { id: 'experience', label: 'Experience' },
-              { id: 'contact', label: 'Contact' }
-            ].map((link) => {
-              const isActive = activeNav === link.id;
-              return (
-                <a
-                  key={link.id}
-                  href={`#${link.id}`}
-                  onClick={(e) => scrollToSection(e, link.id)}
-                  className={`relative px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                    isActive
-                      ? 'text-stone-900 dark:text-white font-semibold'
-                      : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="navIndicator"
-                      className="absolute inset-0 rounded-full bg-stone-100 dark:bg-white/10 -z-10"
-                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    />
-                  )}
-                  {link.label}
-                </a>
-              );
-            })}
-          </div>
-
-          {/* Quick Actions: Dark Mode, Actual CV PDF Link, Contact */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsDarkMode(!isDarkMode)}
-              aria-label="Toggle theme"
-              className="p-2 rounded-full bg-stone-100 dark:bg-white/5 text-stone-700 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-white/10 transition-colors"
-              title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            >
-              {isDarkMode ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-stone-700" />}
-            </button>
-
-            <a
-              href="./gabrielius_uosis_cv.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-stone-100 dark:bg-white/5 text-stone-800 dark:text-stone-200 hover:bg-stone-200 dark:hover:bg-white/10 border border-stone-200/80 dark:border-white/10 transition-colors"
-            >
-              <FileText className="w-3.5 h-3.5 text-[#2d5a43] dark:text-[#7fd8ab]" />
-              <span>CV</span>
-            </a>
-
-            <a
-              href="#contact"
-              onClick={(e) => scrollToSection(e, 'contact')}
-              className="hidden md:inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-stone-200 shadow-sm transition-all"
-            >
-              <span>Get in Touch</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </a>
-
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label="Toggle mobile navigation"
-              className="lg:hidden p-2 rounded-full bg-stone-100 dark:bg-white/5 text-stone-800 dark:text-stone-200"
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-            </button>
-          </div>
         </nav>
-
-        {/* Mobile Dropdown Menu */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -8, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.98 }}
-              className="lg:hidden absolute top-16 left-4 right-4 rounded-3xl bg-white/95 dark:bg-[#14171d]/95 backdrop-blur-xl border border-stone-200 dark:border-[#262a34] shadow-2xl p-5 flex flex-col gap-2"
-            >
-              {[
-                { id: 'about', label: 'About' },
-                { id: 'projects', label: 'Projects' },
-                { id: 'architecture', label: 'Code & Demos' },
-                { id: 'skills', label: 'Skills' },
-                { id: 'experience', label: 'Experience' },
-                { id: 'contact', label: 'Contact' }
-              ].map((item) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => scrollToSection(e, item.id)}
-                  className="px-4 py-2.5 rounded-2xl text-sm font-medium text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5 transition-colors"
-                >
-                  {item.label}
-                </a>
-              ))}
-              <div className="pt-2 border-t border-stone-200 dark:border-white/10 flex gap-2">
-                <a
-                  href="./gabrielius_uosis_cv.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex-1 py-2.5 rounded-2xl text-xs font-semibold bg-stone-100 dark:bg-white/10 text-center"
-                >
-                  Open CV (PDF)
-                </a>
-                <a
-                  href="#contact"
-                  onClick={(e) => scrollToSection(e, 'contact')}
-                  className="flex-1 py-2.5 rounded-2xl text-xs font-semibold bg-stone-900 dark:bg-white text-white dark:text-stone-900 text-center"
-                >
-                  Contact Me
-                </a>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </header>
 
-      {/* ===================================================================
-          2. HERO SECTION
-      =================================================================== */}
-      <main className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-32 sm:pt-36 pb-24 space-y-28 sm:space-y-36">
-        <section id="about" className="scroll-mt-36">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            {/* Left Column: Intro */}
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="lg:col-span-7 space-y-6"
-            >
-              <div className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-[#e7f0eb] dark:bg-[#152e22] border border-[#cfe2d8] dark:border-[#2d5a43] text-[#2d5a43] dark:text-[#7fd8ab] text-xs font-medium">
-                <span>Looking for Graduate Jobs & Internships</span>
+      {/* =====================================================================
+          FLOATING HCI DIRECTIONAL EDGE ARROWS (Desktop cues)
+      ===================================================================== */}
+      {activeChapter > 0 && (
+        <button
+          type="button"
+          onClick={() => jumpToChapter(activeChapter - 1)}
+          aria-label="Scroll left to previous section"
+          className="hidden xl:flex fixed left-3 top-1/2 -translate-y-1/2 z-30 items-center justify-center w-10 h-10 rounded-full bg-zinc-950/85 text-white border border-white/25 shadow-lg hover:bg-zinc-950 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4 animate-swoosh-left" />
+        </button>
+      )}
+
+      {activeChapter < CHAPTERS.length - 1 && (
+        <button
+          type="button"
+          onClick={() => jumpToChapter(activeChapter + 1)}
+          aria-label={`Scroll right to ${CHAPTERS[activeChapter].nextLabel}`}
+          className="hidden xl:flex fixed right-3 top-1/2 -translate-y-1/2 z-30 items-center gap-2 pl-3.5 pr-3 py-2 rounded-full bg-zinc-950/90 text-[#FACC15] border border-white/25 shadow-xl hover:bg-zinc-950 transition-colors"
+        >
+          <span className="text-xs font-bold">{CHAPTERS[activeChapter].nextLabel}</span>
+          <ArrowRight className="w-4 h-4 animate-swoosh-right" />
+        </button>
+      )}
+
+      {/* =====================================================================
+          HORIZONTAL COLOUR-BLOCK CHAPTER TRACK
+      ===================================================================== */}
+      <main
+        ref={trackRef}
+        className="h-track flex-1 flex overflow-x-auto snap-x snap-proximity"
+      >
+        {/* -----------------------------------------------------------------
+            PAGE 1: INTRO (Electric Cobalt Blue + Sunny Yellow)
+        ----------------------------------------------------------------- */}
+        <section
+          ref={(el) => {
+            chapterRefs.current[0] = el;
+          }}
+          className="w-screen min-w-full min-h-[calc(100vh-56px)] snap-start shrink-0 bg-[#1D4ED8] text-white px-6 sm:px-14 py-10 sm:py-14 flex flex-col justify-between"
+        >
+          <div className="my-auto max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 items-center">
+            <div className="md:col-span-4 flex justify-center md:justify-start">
+              <div className="w-40 h-40 sm:w-52 sm:h-52 rounded-3xl overflow-hidden border-4 border-[#FACC15] shadow-2xl bg-white shrink-0">
+                <img
+                  src="./avatar.jpg"
+                  alt="Gabrielius Uosis"
+                  className="w-full h-full object-cover object-top"
+                  onError={(e) => {
+                    e.currentTarget.src = 'https://avatars.githubusercontent.com/u/209792310?v=4';
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="md:col-span-8 space-y-5">
+              <div className="inline-block px-3.5 py-1 rounded-full bg-[#FACC15] text-zinc-950 text-xs font-bold">
+                Computer Science Student · Loughborough University
               </div>
 
-              <div className="space-y-3">
-                <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12]">
-                  Computer Science student building compilers, local-network tools, and full-stack apps.
-                </h1>
-                <p className="text-base sm:text-lg text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                  Hi, I’m <strong className="font-semibold text-stone-900 dark:text-white">Gabrielius Uosis</strong>. I study Computer Science at <strong className="font-semibold text-stone-900 dark:text-white">Loughborough University</strong>. I enjoy working close to how software actually runs—from designing a domain-specific language for finite automata to streaming video directly over LAN with WebRTC.
-                </p>
-              </div>
+              <h1 className="text-4xl sm:text-5xl font-black tracking-tight leading-none">
+                Gabrielius Uosis
+              </h1>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <p className="text-base sm:text-lg text-blue-50 leading-relaxed">
+                I&apos;m a Computer Science student at Loughborough University, splitting my time between Loughborough and London. Currently I&apos;m working on my final year project,{' '}
                 <a
-                  href="#projects"
-                  onClick={(e) => scrollToSection(e, 'projects')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-stone-900 dark:bg-white text-white dark:text-stone-900 text-xs sm:text-sm font-semibold hover:bg-stone-800 dark:hover:bg-stone-200 shadow-sm transition-all"
+                  href={ASH_LANG_REPO}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-2 underline-offset-4 font-bold text-white hover:text-[#FACC15] transition-colors"
                 >
-                  <span>View Projects</span>
-                  <ChevronRight className="w-4 h-4" />
+                  ash-lang
+                </a>
+                . I&apos;m looking for graduate software engineering roles and internships.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => jumpToChapter(1)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FACC15] text-zinc-950 text-xs font-bold hover:opacity-95 transition-opacity shadow-sm"
+                >
+                  <span>Try ash-lang Demo</span>
+                  <ArrowRight className="w-4 h-4 animate-swoosh-right" />
+                </button>
+
+                <a
+                  href={CV_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-bold hover:bg-blue-50 transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Open CV (PDF)</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </a>
 
                 <a
-                  href="./gabrielius_uosis_cv.pdf"
+                  href={GITHUB_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white dark:bg-[#14171d] border border-stone-200 dark:border-[#262a34] text-xs sm:text-sm font-semibold hover:border-stone-400 dark:hover:border-stone-500 shadow-2xs transition-all"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border-2 border-white/60 text-white text-xs font-bold hover:bg-white/10 transition-colors"
                 >
-                  <FileText className="w-4 h-4 text-[#2d5a43] dark:text-[#7fd8ab]" />
-                  <span>Open CV (PDF)</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-stone-400" />
+                  <Github className="w-3.5 h-3.5" />
+                  <span>GitHub</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+
+                <a
+                  href={LINKEDIN_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border-2 border-white/60 text-white text-xs font-bold hover:bg-white/10 transition-colors"
+                >
+                  <Linkedin className="w-3.5 h-3.5" />
+                  <span>LinkedIn</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
                 </a>
 
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#f0eee9] dark:bg-white/5 border border-stone-200/80 dark:border-white/10 text-xs sm:text-sm font-semibold hover:bg-stone-200/80 dark:hover:bg-white/10 transition-colors"
+                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+                    copiedEmail
+                      ? 'bg-[#10B981] text-white border-2 border-[#10B981]'
+                      : 'border-2 border-white/60 text-white hover:bg-white/10'
+                  }`}
                 >
-                  {copiedEmail ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-stone-500" />}
-                  <span>{copiedEmail ? 'Email Copied!' : 'Copy Email'}</span>
+                  {copiedEmail ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedEmail ? 'Email copied to clipboard! ✓' : 'Copy Email'}</span>
                 </button>
               </div>
+            </div>
+          </div>
 
-              {/* Quick Highlights */}
-              <div className="pt-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-[#14171d] border border-stone-200/70 dark:border-[#262a34] shadow-2xs">
-                  <div className="text-xl sm:text-2xl font-bold font-mono text-[#2d5a43] dark:text-[#7fd8ab]">BSc CS</div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Loughborough Uni</div>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-[#14171d] border border-stone-200/70 dark:border-[#262a34] shadow-2xs">
-                  <div className="text-xl sm:text-2xl font-bold font-mono text-[#9e472d] dark:text-[#e07f63]">2x</div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">Hackathon Podiums</div>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-[#14171d] border border-stone-200/70 dark:border-[#262a34] shadow-2xs">
-                  <div className="text-xl sm:text-2xl font-bold font-mono text-[#345e77] dark:text-[#78b3d6]">10,000+</div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">App Users (Adapt)</div>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-white/80 dark:bg-[#14171d] border border-stone-200/70 dark:border-[#262a34] shadow-2xs">
-                  <div className="text-xl sm:text-2xl font-bold font-mono text-[#7c5826] dark:text-[#d4aa6d]">0 Dep</div>
-                  <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">WebRTC LAN Streamer</div>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Right Column: Profile Card */}
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.1 }}
-              className="lg:col-span-5"
+          {/* HCI Clear Horizontal Scroll Cue at Bottom Right */}
+          <div className="max-w-4xl mx-auto w-full pt-6 flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => jumpToChapter(1)}
+              className="inline-flex items-center gap-3 px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold transition-colors"
             >
-              <div className="rounded-3xl bg-white dark:bg-[#14171d] border border-stone-200 dark:border-[#262a34] p-6 shadow-xl space-y-5 relative overflow-hidden">
-                {/* Portrait & Name */}
-                <div className="flex items-center gap-4 pb-4 border-b border-stone-100 dark:border-[#262a34]">
-                  <div className="relative group shrink-0">
-                    <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-stone-300 dark:border-stone-700 shadow-md bg-stone-100 dark:bg-stone-800">
-                      <img
-                        src="./avatar.jpg"
-                        alt="Gabrielius Uosis"
-                        className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
-                        onError={(e) => {
-                          e.currentTarget.src = 'https://avatars.githubusercontent.com/u/209792310?v=4';
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <h2 className="font-extrabold text-lg sm:text-xl tracking-tight">
-                      Gabrielius Uosis
-                    </h2>
-                    <div className="text-xs text-stone-500 dark:text-stone-400 flex items-center gap-1.5 font-mono">
-                      <MapPin className="w-3.5 h-3.5 text-stone-400" />
-                      <span>London & Loughborough, UK</span>
-                    </div>
-                    <div className="text-[11px] text-stone-600 dark:text-stone-300">
-                      BSc Computer Science Student
-                    </div>
-                  </div>
-                </div>
-
-                {/* Switcher Tabs */}
-                <div className="flex rounded-xl bg-stone-100 dark:bg-white/5 p-1 text-[11px] font-mono">
-                  <button
-                    type="button"
-                    onClick={() => setHeroCardTab('education')}
-                    className={`flex-1 py-1.5 rounded-lg font-semibold transition-all ${
-                      heroCardTab === 'education'
-                        ? 'bg-white dark:bg-[#1e232d] text-stone-900 dark:text-white shadow-2xs'
-                        : 'text-stone-500 hover:text-stone-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Education
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroCardTab('stack')}
-                    className={`flex-1 py-1.5 rounded-lg font-semibold transition-all ${
-                      heroCardTab === 'stack'
-                        ? 'bg-white dark:bg-[#1e232d] text-stone-900 dark:text-white shadow-2xs'
-                        : 'text-stone-500 hover:text-stone-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Tech Stack
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroCardTab('background')}
-                    className={`flex-1 py-1.5 rounded-lg font-semibold transition-all ${
-                      heroCardTab === 'background'
-                        ? 'bg-white dark:bg-[#1e232d] text-stone-900 dark:text-white shadow-2xs'
-                        : 'text-stone-500 hover:text-stone-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Background
-                  </button>
-                </div>
-
-                {/* Tabbed Content */}
-                <div className="min-h-[140px] text-xs">
-                  {heroCardTab === 'education' && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="p-4 rounded-2xl bg-stone-50 dark:bg-white/[0.03] border border-stone-200/60 dark:border-white/5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between font-semibold">
-                        <span className="flex items-center gap-1.5 text-stone-900 dark:text-white">
-                          <GraduationCap className="w-4 h-4 text-[#2d5a43] dark:text-[#7fd8ab]" />
-                          <span>Loughborough University</span>
-                        </span>
-                        <span className="text-[11px] font-mono text-stone-500">2024 — 2027</span>
-                      </div>
-                      <p className="text-stone-600 dark:text-stone-300 leading-relaxed text-[11px]">
-                        Modules: Software Engineering, Algorithms Analysis, Formal Methods, Theory of Computation, Distributed Systems, Databases, Cloud Computing, Robotics.
-                      </p>
-                      <div className="pt-1 flex flex-wrap gap-1 text-[10px] font-mono text-stone-500 dark:text-stone-400">
-                        <span className="px-2 py-0.5 rounded bg-stone-200/60 dark:bg-white/10">A-Levels: Maths (A)</span>
-                        <span className="px-2 py-0.5 rounded bg-stone-200/60 dark:bg-white/10">CS (B)</span>
-                        <span className="px-2 py-0.5 rounded bg-stone-200/60 dark:bg-white/10">Politics (B)</span>
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {heroCardTab === 'stack' && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="p-4 rounded-2xl bg-stone-50 dark:bg-white/[0.03] border border-stone-200/60 dark:border-white/5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between font-semibold">
-                        <span className="flex items-center gap-1.5 text-stone-900 dark:text-white">
-                          <Code2 className="w-4 h-4 text-[#9e472d] dark:text-[#e07f63]" />
-                          <span>Languages & Tools</span>
-                        </span>
-                        <span className="text-[11px] font-mono text-stone-500">Core Stack</span>
-                      </div>
-                      <p className="text-stone-600 dark:text-stone-300 leading-relaxed text-[11px]">
-                        Python, Java, Kotlin, JavaScript, SQL, PHP, React, Node.js, PostgreSQL, Google Cloud Platform (GCP), Linux, and Git.
-                      </p>
-                      <div className="pt-1 flex flex-wrap gap-1 text-[10px] font-mono">
-                        <span className="px-2 py-0.5 rounded bg-[#e7f0eb] text-[#2d5a43] dark:bg-[#152e22] dark:text-[#7fd8ab]">ANTLR4 & DSLs</span>
-                        <span className="px-2 py-0.5 rounded bg-[#eaf1f5] text-[#345e77] dark:bg-[#12222f] dark:text-[#78b3d6]">WebRTC P2P</span>
-                        <span className="px-2 py-0.5 rounded bg-[#f9ebe6] text-[#9e472d] dark:bg-[#2e1913] dark:text-[#e07f63]">Full-Stack</span>
-                      </div>
-                    </motion.div>
-                  )}
-
-                  {heroCardTab === 'background' && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="p-4 rounded-2xl bg-stone-50 dark:bg-white/[0.03] border border-stone-200/60 dark:border-white/5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between font-semibold">
-                        <span className="flex items-center gap-1.5 text-stone-900 dark:text-white">
-                          <Briefcase className="w-4 h-4 text-[#345e77] dark:text-[#78b3d6]" />
-                          <span>Work & Interests</span>
-                        </span>
-                        <span className="text-[11px] font-mono text-stone-500">London, UK</span>
-                      </div>
-                      <p className="text-stone-600 dark:text-stone-300 leading-relaxed text-[11px]">
-                        Waiter at Gordon's Wine Bar (350+ covers per shift) and former Software Intern at Adapt. Outside of work and uni, I enjoy weightlifting, indoor cycling, and chess.
-                      </p>
-                      <div className="pt-1 flex flex-wrap gap-1 text-[10px] font-mono text-stone-500 dark:text-stone-400">
-                        <span className="px-2 py-0.5 rounded bg-stone-200/60 dark:bg-white/10">Chess (1500 ELO)</span>
-                        <span className="px-2 py-0.5 rounded bg-stone-200/60 dark:bg-white/10">Weightlifting</span>
-                        <span className="px-2 py-0.5 rounded bg-stone-200/60 dark:bg-white/10">English & Lithuanian</span>
-                      </div>
-                    </motion.div>
-                  )}
-                </div>
-
-                {/* Social Links Row */}
-                <div className="pt-2 flex items-center justify-between text-xs font-mono">
-                  <a
-                    href="https://github.com/GabrieliusUosis"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition-colors"
-                  >
-                    <Github className="w-3.5 h-3.5" />
-                    <span>GitHub</span>
-                    <ArrowUpRight className="w-3 h-3 text-stone-400" />
-                  </a>
-
-                  <a
-                    href="https://linkedin.com/in/gabrielius-uo"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white transition-colors"
-                  >
-                    <Linkedin className="w-3.5 h-3.5 text-[#0077b5]" />
-                    <span>LinkedIn</span>
-                    <ArrowUpRight className="w-3 h-3 text-stone-400" />
-                  </a>
-
-                  <a
-                    href="./gabrielius_uosis_cv.pdf"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[#2d5a43] dark:text-[#7fd8ab] hover:underline"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>CV (PDF)</span>
-                  </a>
-                </div>
-              </div>
-            </motion.div>
+              <span>Scroll sideways to explore · Next: ash-lang Demo</span>
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#FACC15] text-zinc-950">
+                <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
+              </span>
+            </button>
           </div>
         </section>
 
-        {/* ===================================================================
-            3. PROJECTS SECTION
-        =================================================================== */}
-        <section id="projects" className="scroll-mt-36 space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-stone-100 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 text-xs font-mono text-stone-600 dark:text-stone-400">
-                Selected Work
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                Projects
+        {/* -----------------------------------------------------------------
+            PAGE 2: DEDICATED ASH-LANG INTERACTIVE DFA PAGE (Mint Emerald)
+        ----------------------------------------------------------------- */}
+        <section
+          ref={(el) => {
+            chapterRefs.current[1] = el;
+          }}
+          className="w-screen min-w-full min-h-[calc(100vh-56px)] snap-start shrink-0 bg-[#ECFDF5] text-zinc-900 px-6 sm:px-14 py-10 flex flex-col justify-between"
+        >
+          <div className="my-auto max-w-5xl mx-auto w-full space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="inline-block px-3 py-1 rounded-full bg-[#059669] text-white text-xs font-bold mb-2">
+                  Final Year Project
+                </span>
+                <h2 className="text-3xl font-black tracking-tight">
+                  ash-lang: Interactive Finite Automata
+                </h2>
+                <p className="text-sm text-zinc-700 mt-1.5 max-w-2xl leading-relaxed">
+                  A domain-specific language in Python for defining and testing finite state machines and regular expressions, built with an ANTLR grammar, a static semantic analyser that catches invalid states or non-deterministic transitions before running, and a Python simulator.
+                </p>
+              </div>
+
+              <a
+                href={ASH_LANG_REPO}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-bold hover:opacity-90"
+              >
+                <Github className="w-3.5 h-3.5" />
+                <span>View Repo</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </a>
+            </div>
+
+            {/* Interactive ash-lang DFA Simulator Card */}
+            <div className="bg-white text-zinc-900 border-2 border-zinc-900 rounded-2xl shadow-lg overflow-hidden">
+              {/* Controls Header */}
+              <div className="px-4 py-3 border-b-2 border-zinc-900 bg-[#A7F3D0] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Select DFA Machine">
+                  {(Object.keys(ASH_MACHINES) as AshMachineKey[]).map((key) => {
+                    const active = key === ashKey;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => handleSelectMachine(key)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border-2 border-zinc-900 transition-colors ${
+                          active
+                            ? 'bg-zinc-900 text-white'
+                            : 'bg-white text-zinc-900 hover:bg-zinc-100'
+                        }`}
+                      >
+                        {key}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <label className="text-xs font-mono font-semibold text-zinc-900 flex items-center gap-1.5">
+                    <span>Input:</span>
+                    <input
+                      type="text"
+                      value={ashInput}
+                      maxLength={14}
+                      onChange={(e) => handleInputChange(e.target.value)}
+                      className="w-24 px-2 py-1 rounded-lg text-xs font-mono border-2 border-zinc-900 bg-white text-zinc-900 focus:outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={stepAsh}
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold border-2 border-zinc-900 bg-white text-zinc-900 hover:bg-zinc-100"
+                  >
+                    Step
+                  </button>
+                  <button
+                    type="button"
+                    onClick={runAsh}
+                    className="px-3 py-1 rounded-lg text-xs font-bold border-2 border-zinc-900 bg-zinc-900 text-white hover:opacity-90"
+                  >
+                    Run
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resetAsh()}
+                    className="px-2 py-1 text-xs font-semibold text-zinc-800 hover:underline"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              {/* Side-by-side .ash Source Code & SVG State Graph */}
+              <div className="grid grid-cols-1 md:grid-cols-12 divide-y-2 md:divide-y-0 md:divide-x-2 divide-zinc-900">
+                <div className="md:col-span-5 bg-zinc-950 text-zinc-100 p-4 font-mono text-xs overflow-x-auto">
+                  <div className="text-zinc-400 pb-2 mb-2 border-b border-zinc-800 flex justify-between">
+                    <span>demo.ash</span>
+                    <span className="text-emerald-400">
+                      {ashLastEdge ? 'active rule' : 'ready'}
+                    </span>
+                  </div>
+                  <div className="leading-relaxed">
+                    {currentMachine.codeLines.map((line, idx) => {
+                      const isHit = ashLastEdge?.lineIdx === idx;
+                      return (
+                        <div
+                          key={idx}
+                          className={`px-1.5 rounded whitespace-pre ${
+                            isHit ? 'bg-emerald-500/25 text-emerald-300 font-bold' : ''
+                          }`}
+                        >
+                          {line}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="md:col-span-7 p-4 flex flex-col justify-between gap-3 bg-white">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-zinc-700 font-medium">{currentMachine.desc}</span>
+                    {ashError ? (
+                      <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-mono font-bold shrink-0">
+                        ERROR
+                      </span>
+                    ) : isFinished ? (
+                      <span
+                        className={`px-2 py-0.5 rounded font-mono font-bold shrink-0 ${
+                          isAccepted
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-800'
+                        }`}
+                      >
+                        {isAccepted ? 'ACCEPT' : 'REJECT'}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-900 font-mono font-bold shrink-0">
+                        state: {ashState}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* SVG State Diagram */}
+                  <div className="border-2 border-zinc-200 rounded-lg bg-zinc-50 p-2">
+                    <svg
+                      viewBox="0 0 355 142"
+                      className="w-full h-[146px] block select-none"
+                      aria-label="DFA State Diagram"
+                    >
+                      <defs>
+                        <marker
+                          id="arr-base"
+                          viewBox="0 0 10 10"
+                          refX="8.5"
+                          refY="5"
+                          markerWidth="5.5"
+                          markerHeight="5.5"
+                          orient="auto-start-reverse"
+                        >
+                          <path d="M 0 1 L 10 5 L 0 9 z" fill="#52525b" />
+                        </marker>
+                        <marker
+                          id="arr-hit"
+                          viewBox="0 0 10 10"
+                          refX="8.5"
+                          refY="5"
+                          markerWidth="6.5"
+                          markerHeight="6.5"
+                          orient="auto-start-reverse"
+                        >
+                          <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                        </marker>
+                      </defs>
+
+                      {/* Start arrow */}
+                      <line
+                        x1={stateMap[currentMachine.start].x - 36}
+                        y1={stateMap[currentMachine.start].y}
+                        x2={stateMap[currentMachine.start].x - 22}
+                        y2={stateMap[currentMachine.start].y}
+                        stroke="#52525b"
+                        strokeWidth={1.5}
+                        markerEnd="url(#arr-base)"
+                      />
+
+                      {/* Transition paths */}
+                      {currentMachine.transitions.map((t, idx) => {
+                        const s1 = stateMap[t.from];
+                        const s2 = stateMap[t.to];
+                        const R = 19;
+                        const act =
+                          ashLastEdge &&
+                          ashLastEdge.from === t.from &&
+                          ashLastEdge.to === t.to &&
+                          ashLastEdge.sym === t.sym;
+                        const stroke = act ? '#059669' : '#71717a';
+                        const width = act ? 2.6 : 1.4;
+                        const marker = act ? 'url(#arr-hit)' : 'url(#arr-base)';
+
+                        if (t.type === 'loop') {
+                          const d = `M ${s1.x - 8} ${s1.y - R} C ${s1.x - 18} ${s1.y - R - 31}, ${s1.x + 18} ${s1.y - R - 31}, ${s1.x + 8} ${s1.y - R - 3}`;
+                          return (
+                            <g key={idx}>
+                              <path
+                                d={d}
+                                fill="none"
+                                stroke={stroke}
+                                strokeWidth={width}
+                                markerEnd={marker}
+                              />
+                              <text
+                                x={s1.x}
+                                y={s1.y - R - 25}
+                                textAnchor="middle"
+                                fill={act ? '#059669' : '#18181b'}
+                                fontSize={11}
+                                fontWeight={act ? 800 : 500}
+                                fontFamily="monospace"
+                              >
+                                &quot;{t.sym}&quot;
+                              </text>
+                            </g>
+                          );
+                        }
+
+                        if (t.type === 'top') {
+                          const mx = (s1.x + s2.x) / 2;
+                          const cy = s1.y - 36;
+                          const d = `M ${s1.x + 12} ${s1.y - R + 4} Q ${mx} ${cy} ${s2.x - 14} ${s2.y - R + 2}`;
+                          return (
+                            <g key={idx}>
+                              <path
+                                d={d}
+                                fill="none"
+                                stroke={stroke}
+                                strokeWidth={width}
+                                markerEnd={marker}
+                              />
+                              <text
+                                x={mx}
+                                y={cy + 3}
+                                textAnchor="middle"
+                                fill={act ? '#059669' : '#18181b'}
+                                fontSize={11}
+                                fontWeight={act ? 800 : 500}
+                                fontFamily="monospace"
+                              >
+                                &quot;{t.sym}&quot;
+                              </text>
+                            </g>
+                          );
+                        }
+
+                        const mx = (s1.x + s2.x) / 2;
+                        const cy = s1.y + 42;
+                        const d = `M ${s1.x - 12} ${s1.y + R - 4} Q ${mx} ${cy} ${s2.x + 14} ${s2.y + R - 2}`;
+                        return (
+                          <g key={idx}>
+                            <path
+                              d={d}
+                              fill="none"
+                              stroke={stroke}
+                              strokeWidth={width}
+                              markerEnd={marker}
+                            />
+                            <text
+                              x={mx}
+                              y={cy + 5}
+                              textAnchor="middle"
+                              fill={act ? '#059669' : '#18181b'}
+                              fontSize={11}
+                              fontWeight={act ? 800 : 500}
+                              fontFamily="monospace"
+                            >
+                              &quot;{t.sym}&quot;
+                            </text>
+                          </g>
+                        );
+                      })}
+
+                      {/* State circles */}
+                      {currentMachine.states.map((s) => {
+                        const R = 19;
+                        const cur = s.id === ashState;
+                        const acc = currentMachine.accept.includes(s.id);
+                        return (
+                          <g key={s.id}>
+                            <circle
+                              cx={s.x}
+                              cy={s.y}
+                              r={R}
+                              fill={cur ? '#059669' : '#ffffff'}
+                              stroke="#18181b"
+                              strokeWidth={cur ? 2.5 : 1.75}
+                            />
+                            {acc && (
+                              <circle
+                                cx={s.x}
+                                cy={s.y}
+                                r={R - 4}
+                                fill="none"
+                                stroke={cur ? '#ffffff' : '#18181b'}
+                                strokeWidth={1.3}
+                              />
+                            )}
+                            <text
+                              x={s.x}
+                              y={s.y + 4}
+                              textAnchor="middle"
+                              fill={cur ? '#ffffff' : '#18181b'}
+                              fontSize={s.id.length > 3 ? 9 : 11}
+                              fontWeight={700}
+                              fontFamily="monospace"
+                            >
+                              {s.id}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+
+                  {/* Trace & Character Tape */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-zinc-200 text-xs font-mono">
+                    <div className="text-zinc-700 break-all">
+                      {ashError
+                        ? ashError
+                        : ashTrace.length === 0
+                          ? `Start state: ${currentMachine.start}. Click Step or Run.`
+                          : ashTrace.join(' -> ')}
+                    </div>
+                    <div className="flex gap-1">
+                      {trimmedInput.split('').map((ch, idx) => {
+                        const isCur = idx === ashStep;
+                        return (
+                          <span
+                            key={idx}
+                            className={`w-6 h-6 inline-flex items-center justify-center rounded border text-xs ${
+                              isCur
+                                ? 'bg-zinc-900 text-white border-zinc-900 font-bold'
+                                : idx < ashStep
+                                  ? 'bg-zinc-200 text-zinc-500 border-zinc-300'
+                                  : 'bg-white text-zinc-900 border-zinc-300'
+                            }`}
+                          >
+                            {ch}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="max-w-5xl mx-auto w-full pt-5 flex items-center justify-between text-xs font-bold text-zinc-800">
+            <button
+              type="button"
+              onClick={() => jumpToChapter(0)}
+              className="inline-flex items-center gap-1.5 hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Intro</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => jumpToChapter(2)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 text-white hover:opacity-90"
+            >
+              <span>Next: Projects</span>
+              <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
+            </button>
+          </div>
+        </section>
+
+        {/* -----------------------------------------------------------------
+            PAGE 3: OTHER PROJECTS & HACKATHONS (Vibrant Coral)
+        ----------------------------------------------------------------- */}
+        <section
+          ref={(el) => {
+            chapterRefs.current[2] = el;
+          }}
+          className="w-screen min-w-full min-h-[calc(100vh-56px)] snap-start shrink-0 bg-[#EA580C] text-white px-6 sm:px-14 py-10 flex flex-col justify-between"
+        >
+          <div className="my-auto max-w-5xl mx-auto w-full space-y-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-3xl font-black tracking-tight">
+                Other Projects &amp; Hackathons
               </h2>
             </div>
 
-            {/* Category Filter Pills */}
-            <div className="flex flex-wrap gap-1.5 p-1 rounded-2xl bg-stone-100 dark:bg-white/5 border border-stone-200/70 dark:border-white/10">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'compilers', label: 'Compilers & DSL' },
-                { id: 'systems', label: 'Networking' },
-                { id: 'fullstack', label: 'Full-Stack & Mobile' },
-                { id: 'hackathon', label: 'Hackathons' }
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSelectedCategory(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
-                    selectedCategory === tab.id
-                      ? 'bg-white dark:bg-[#1e232d] text-stone-900 dark:text-white shadow-2xs font-semibold'
-                      : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-200'
-                  }`}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {PROJECTS.map((p) => (
+                <article
+                  key={p.id}
+                  className="rounded-2xl p-5 text-zinc-900 flex flex-col justify-between shadow-lg"
+                  style={{ backgroundColor: p.cardBg }}
                 >
-                  {tab.label}
-                </button>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white"
+                        style={{ color: p.accentColor }}
+                      >
+                        {p.tag}
+                      </span>
+                      {p.repoUrl ? (
+                        <a
+                          href={p.repoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold underline"
+                          style={{ color: p.accentColor }}
+                        >
+                          GitHub ↗
+                        </a>
+                      ) : p.repoPlaceholder ? (
+                        <span className="text-xs font-medium opacity-75">
+                          {p.repoPlaceholder}
+                        </span>
+                      ) : null}
+                    </div>
+                    <h3 className="text-lg font-extrabold">{p.title}</h3>
+                    <p className="text-xs text-zinc-800 leading-relaxed">{p.summary}</p>
+                  </div>
+                  <div
+                    className="pt-3 mt-3 border-t border-black/10 text-xs font-mono font-semibold"
+                    style={{ color: p.accentColor }}
+                  >
+                    {p.stack}
+                  </div>
+                </article>
               ))}
             </div>
           </div>
 
-          {/* Project Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-7">
-            {filteredProjects.map((project) => {
-              return (
-                <motion.article
-                  key={project.id}
-                  layout
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35 }}
-                  className="rounded-3xl bg-white dark:bg-[#14171d] border border-stone-200 dark:border-[#262a34] p-7 sm:p-8 shadow-xs hover:shadow-md hover:border-stone-400 dark:hover:border-stone-500 transition-all flex flex-col justify-between"
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#e7f0eb] dark:bg-[#152e22] text-[#2d5a43] dark:text-[#7fd8ab] border border-[#cfe2d8] dark:border-[#2d5a43]/60">
-                        {project.badge}
-                      </span>
-                      <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
-                        {project.period}
-                      </span>
-                    </div>
-
-                    <div className="space-y-2">
-                      <h3 className="text-xl sm:text-2xl font-bold leading-snug">
-                        {project.title}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                        {project.tagline}
-                      </p>
-                    </div>
-
-                    {/* Key Details */}
-                    <div className="grid grid-cols-2 gap-2 pt-2">
-                      {project.metrics.slice(0, 2).map((m, idx) => (
-                        <div
-                          key={idx}
-                          className="px-3 py-2 rounded-xl bg-stone-50 dark:bg-white/5 border border-stone-200/50 dark:border-white/5"
-                        >
-                          <div className="text-[10px] text-stone-500 dark:text-stone-400 uppercase tracking-wider font-mono">
-                            {m.label}
-                          </div>
-                          <div className="text-xs sm:text-sm font-semibold font-mono text-stone-900 dark:text-white mt-0.5">
-                            {m.value}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-6 mt-6 border-t border-stone-100 dark:border-[#262a34] space-y-4">
-                    <div className="flex flex-wrap gap-1.5">
-                      {project.techTags.slice(0, 5).map((t) => (
-                        <span
-                          key={t}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-stone-100 dark:bg-white/5 text-stone-700 dark:text-stone-300"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setActiveDetailProject(project)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-stone-200 transition-colors"
-                      >
-                        <span>Project Details</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-
-                      <a
-                        href={project.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-stone-100 dark:bg-white/5 text-stone-800 dark:text-stone-200 hover:bg-stone-200 dark:hover:bg-white/10 transition-colors"
-                      >
-                        <Github className="w-3.5 h-3.5" />
-                        <span>GitHub</span>
-                        <ArrowUpRight className="w-3 h-3 text-stone-400" />
-                      </a>
-                    </div>
-                  </div>
-                </motion.article>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ===================================================================
-            4. CODE & ARCHITECTURE PREVIEW (ash-lang & PulseLAN)
-        =================================================================== */}
-        <section id="architecture" className="scroll-mt-36 space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#eaf1f5] dark:bg-[#12222f] text-[#345e77] dark:text-[#78b3d6] text-xs font-mono font-medium border border-[#d3e2ec] dark:border-[#345e77]/40">
-                How It Works
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                Code & System Walkthrough
-              </h2>
-            </div>
-            <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 max-w-md">
-              A closer look at the syntax and execution pipeline in <code className="font-mono">ash-lang</code> and the local streaming architecture in <code className="font-mono">PulseLAN</code>.
-            </p>
-          </div>
-
-          <div className="rounded-3xl bg-white dark:bg-[#14171d] border border-stone-200 dark:border-[#262a34] shadow-lg overflow-hidden">
-            {/* Tabs */}
-            <div className="flex items-center gap-2 px-6 pt-5 pb-3 border-b border-stone-100 dark:border-[#262a34] bg-stone-50/50 dark:bg-white/[0.02] flex-wrap">
-              <button
-                type="button"
-                onClick={() => setActiveSandboxTab('ashlang')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                  activeSandboxTab === 'ashlang'
-                    ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900 shadow-sm'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                }`}
-              >
-                <Terminal className="w-3.5 h-3.5" />
-                <span>ash-lang: Syntax & DFA Simulation</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSandboxTab('pulselan')}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                  activeSandboxTab === 'pulselan'
-                    ? 'bg-stone-900 text-white dark:bg-white dark:text-stone-900 shadow-sm'
-                    : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
-                }`}
-              >
-                <Network className="w-3.5 h-3.5" />
-                <span>PulseLAN: WebRTC & HTTP 206 Streaming</span>
-              </button>
-            </div>
-
-            {/* Content Panels */}
-            <div className="p-6 sm:p-8">
-              {activeSandboxTab === 'ashlang' && (
-                <div className="space-y-6">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div>
-                      <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                        ash-lang: Declarative Automata Syntax & Runtime Trace
-                      </h3>
-                      <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-1">
-                        Parsed with ANTLR4 (<code className="font-mono">AutomataLexer.g4</code> & <code className="font-mono">AutomataParser.g4</code>), validated by <code className="font-mono">SemanticAnalyser.py</code>, and simulated in Python.
-                      </p>
-                    </div>
-                    <a
-                      href="https://github.com/GabrieliusUosis/ash-lang"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/20 transition-colors"
-                    >
-                      <span>github.com/GabrieliusUosis/ash-lang</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-2xl bg-[#0f1218] text-stone-200 p-5 font-mono text-xs overflow-x-auto shadow-inner space-y-2 border border-stone-800">
-                      <div className="text-stone-400 text-[11px] uppercase tracking-wider pb-1 border-b border-stone-800">
-                        demo.ash — Declaring DFAs & Regex
-                      </div>
-                      <pre className="text-amber-300 leading-relaxed">
-{`// DFA: Accepts binary numbers divisible by 3
-dfa DivisibleByThree {
-    states: r0, r1, r2
-    alphabet: "0", "1"
-    start: r0
-    accept: r0
-    transitions: {
-        r0 -> r0: "0"
-        r0 -> r1: "1"
-        r1 -> r2: "0"
-        r1 -> r0: "1"
-        r2 -> r1: "0"
-        r2 -> r2: "1"
-    }
-}
-
-// Regex: Strings containing an odd number of 1s
-regex HasOddOnes = ("0"* "1" "0"* "1" "0"*)* "0"* "1" "0"*`}
-                      </pre>
-                    </div>
-
-                    <div className="rounded-2xl bg-[#0f1218] text-stone-200 p-5 font-mono text-xs overflow-x-auto shadow-inner space-y-2 border border-stone-800">
-                      <div className="text-stone-400 text-[11px] uppercase tracking-wider pb-1 border-b border-stone-800">
-                        $ python main.py demo.ash DivisibleByThree 110 101
-                      </div>
-                      <pre className="text-emerald-400 leading-relaxed">
-{`Semantic analysis complete. Valid machines loaded:
- - [DFA] EndsWithZero
- - [DFA] EvenZeros
- - [DFA] ContainsAB
- - [DFA] DivisibleByThree
- - [REGEX] HasOddOnes
-
-Simulating DFA 'DivisibleByThree':
-  Input "110": ACCEPT
-  Trace: r0 --(1)--> r1 -> r1 --(1)--> r0 -> r0 --(0)--> r0
-
-  Input "101": REJECT
-  Trace: r0 --(1)--> r1 -> r1 --(0)--> r2 -> r2 --(1)--> r2`}
-                      </pre>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/60 dark:border-white/5 flex items-start gap-3">
-                    <Zap className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-                    <p className="text-xs text-stone-600 dark:text-stone-300 leading-normal">
-                      <strong>Static Semantic Checks:</strong> Before any simulation runs, <code className="font-mono">SemanticAnalyser.py</code> walks the ANTLR parse tree to verify that every transition references declared states and valid alphabet symbols, and catches DFA determinism violations if a state defines duplicate transitions on the same symbol.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {activeSandboxTab === 'pulselan' && (
-                <div className="space-y-6">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div>
-                      <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                        PulseLAN: Direct WebRTC DataChannels & Service Worker Streaming
-                      </h3>
-                      <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 mt-1">
-                        Streams multi-gigabyte video files directly between browsers on the same LAN with zero npm dependencies.
-                      </p>
-                    </div>
-                    <a
-                      href="https://github.com/GabrieliusUosis/pulseLAN"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/20 transition-colors"
-                    >
-                      <span>github.com/GabrieliusUosis/pulseLAN</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-
-                  <div className="rounded-2xl bg-[#0f1218] text-stone-200 p-5 font-mono text-xs overflow-x-auto shadow-inner leading-relaxed border border-stone-800">
-                    <pre className="text-emerald-400">
-{`┌────────────────────────────────────────────────────────────────────────┐
-│                        Local Area Network (LAN)                        │
-└────────────────────────────────────────────────────────────────────────┘
-            │                                                │
-            ▼                                                ▼
-   ┌─────────────────┐                              ┌─────────────────┐
-   │ Browser Peer A  │                              │ Browser Peer B  │
-   │ (Seeder)        │                              │ (Viewer / DL)   │
-   │                 │                              │                 │
-   │ • File.slice()  │                              │ • Service Worker│
-   │ • DataChannel   │◄════════════════════════════►│ • <video> (206) │
-   │   Chunk Stream  │       WebRTC DataChannel     │ • Direct Save   │
-   └────────┬────────┘         (Direct Mesh)        └────────┬────────┘
-            │                                                │
-            │              WebSocket Signaling               │
-            └──────────────────────►┌──────────────┐◄────────┘
-                                    │ Node.js      │
-                                    │ Signaling    │
-                                    └──────────────┘
-                                     (Metadata only)`}
-                    </pre>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                    <div className="p-4 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/60 dark:border-white/5 space-y-1.5">
-                      <div className="text-xs font-bold font-mono text-[#2d5a43] dark:text-[#7fd8ab]">
-                        1. Metadata Broadcast
-                      </div>
-                      <p className="text-xs text-stone-600 dark:text-stone-300 leading-normal">
-                        When a file is dropped into Peer A’s browser, only its name, size, and MIME type are sent over the WebSocket signaling server. The file bytes stay on disk.
-                      </p>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/60 dark:border-white/5 space-y-1.5">
-                      <div className="text-xs font-bold font-mono text-[#345e77] dark:text-[#78b3d6]">
-                        2. Seeking & Byte Ranges
-                      </div>
-                      <p className="text-xs text-stone-600 dark:text-stone-300 leading-normal">
-                        The Service Worker intercepts <code className="font-mono text-[11px]">Range: bytes=start-end</code> requests from the HTML5 video player and asks Peer A for that exact slice over WebRTC in 64KB frames.
-                      </p>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/60 dark:border-white/5 space-y-1.5">
-                      <div className="text-xs font-bold font-mono text-[#9e472d] dark:text-[#e07f63]">
-                        3. Backpressure Control
-                      </div>
-                      <p className="text-xs text-stone-600 dark:text-stone-300 leading-normal">
-                        To keep memory usage low, the sender checks <code className="font-mono text-[11px]">channel.bufferedAmount</code>. If it passes 4MB, slicing pauses until <code className="font-mono text-[11px]">bufferedamountlow</code> fires.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* ===================================================================
-            5. SKILLS SECTION
-        =================================================================== */}
-        <section id="skills" className="scroll-mt-36 space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#f9ebe6] dark:bg-[#2e1913] text-[#9e472d] dark:text-[#e07f63] text-xs font-mono font-medium border border-[#f1d4ca] dark:border-[#9e472d]/40">
-                Technical Toolkit
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                Skills & Coursework
-              </h2>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {skillsCategories.map((cat) => {
-              const IconComp = cat.icon;
-              return (
-                <div
-                  key={cat.id}
-                  className="rounded-3xl bg-white dark:bg-[#14171d] border border-stone-200 dark:border-[#262a34] p-7 shadow-2xs hover:border-stone-400 dark:hover:border-stone-500 transition-all flex flex-col justify-between space-y-5"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-bold text-stone-900 dark:text-white">
-                        {cat.name}
-                      </h3>
-                      <div className="p-2.5 rounded-2xl bg-stone-100 dark:bg-white/5 text-stone-700 dark:text-stone-300">
-                        <IconComp className="w-4 h-4" />
-                      </div>
-                    </div>
-                    <p className="text-xs text-stone-500 dark:text-stone-400 leading-normal">
-                      {cat.description}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {cat.skills.map((skill) => (
-                      <span
-                        key={skill}
-                        className="px-3 py-1.5 rounded-xl text-xs font-mono bg-stone-50 dark:bg-white/5 border border-stone-200/70 dark:border-white/10 text-stone-800 dark:text-stone-200"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ===================================================================
-            6. EXPERIENCE, EDUCATION & HACKATHONS
-        =================================================================== */}
-        <section id="experience" className="scroll-mt-36 space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#f5efe2] dark:bg-[#2e2316] text-[#7c5826] dark:text-[#d4aa6d] text-xs font-mono font-medium border border-[#e8dcc2] dark:border-[#7c5826]/40">
-                Timeline
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                Education, Experience & Hackathons
-              </h2>
-            </div>
-          </div>
-
-          <div className="relative pl-6 sm:pl-8 space-y-6 before:content-[''] before:absolute before:top-4 before:bottom-4 before:left-2 sm:before:left-3 before:w-0.5 before:bg-stone-200 dark:before:bg-[#262a34]">
-            {timelineEvents.map((event) => (
-              <div
-                key={event.id}
-                className="relative rounded-3xl bg-white dark:bg-[#14171d] border border-stone-200 dark:border-[#262a34] p-6 sm:p-7 shadow-2xs hover:border-stone-400 dark:hover:border-stone-500 transition-all space-y-4"
-              >
-                <div className="absolute -left-[1.85rem] sm:-left-[2.35rem] top-7 w-3.5 h-3.5 rounded-full bg-stone-900 dark:bg-white ring-4 ring-[#faf8f5] dark:ring-[#0c0e12]" />
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#e7f0eb] dark:bg-[#152e22] text-[#2d5a43] dark:text-[#7fd8ab] border border-[#cfe2d8] dark:border-[#2d5a43]/60">
-                      {event.badge}
-                    </span>
-                    <span className="text-xs font-mono text-stone-500 dark:text-stone-400">
-                      {event.period}
-                    </span>
-                  </div>
-
-                  <div className="inline-flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 font-mono">
-                    <MapPin className="w-3.5 h-3.5" />
-                    <span>{event.location}</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <h3 className="text-lg sm:text-xl font-bold">
-                    {event.role}{' '}
-                    <span className="font-normal text-stone-500 dark:text-stone-400">
-                      — {event.organization}
-                    </span>
-                  </h3>
-                  <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                    {event.summary}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 pt-2 border-t border-stone-100 dark:border-[#262a34]">
-                  {event.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-stone-100 dark:bg-white/5 text-stone-600 dark:text-stone-300"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* ===================================================================
-            7. CONTACT SECTION
-        =================================================================== */}
-        <section id="contact" className="scroll-mt-36">
-          <div className="rounded-3xl bg-white dark:bg-[#14171d] border border-stone-200 dark:border-[#262a34] p-7 sm:p-12 shadow-xl">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-              {/* Left Column: Direct info */}
-              <div className="lg:col-span-5 space-y-6">
-                <div className="space-y-2">
-                  <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-[#e7f0eb] dark:bg-[#152e22] text-[#2d5a43] dark:text-[#7fd8ab] text-xs font-mono font-medium">
-                    Contact
-                  </span>
-                  <h2 className="text-3xl font-extrabold tracking-tight">
-                    Get in touch
-                  </h2>
-                  <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
-                    If you’re hiring for graduate roles or internships, or want to chat about any of my projects, feel free to reach out.
-                  </p>
-                </div>
-
-                {/* Email card */}
-                <div className="p-5 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/80 dark:border-white/10 space-y-3">
-                  <div className="flex items-center justify-between text-xs font-mono text-stone-500 dark:text-stone-400">
-                    <span>Email</span>
-                  </div>
-                  <div className="font-mono text-sm sm:text-base font-bold text-stone-900 dark:text-white break-all">
-                    gabrieliusuosis@gmail.com
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyEmail}
-                    className="w-full py-2.5 rounded-xl text-xs font-semibold bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-stone-200 transition-colors flex items-center justify-center gap-2"
-                  >
-                    {copiedEmail ? <Check className="w-3.5 h-3.5 text-emerald-400 dark:text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedEmail ? 'Copied to Clipboard!' : 'Copy Email Address'}</span>
-                  </button>
-                </div>
-
-                {/* Social & Phone */}
-                <div className="space-y-2.5 text-xs font-mono">
-                  <div className="flex items-center gap-2 text-stone-600 dark:text-stone-300">
-                    <Phone className="w-4 h-4 text-stone-400" />
-                    <span>07821 782257</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-stone-600 dark:text-stone-300">
-                    <Github className="w-4 h-4 text-stone-400" />
-                    <a href="https://github.com/GabrieliusUosis" target="_blank" rel="noopener noreferrer" className="hover:underline">
-                      github.com/GabrieliusUosis
-                    </a>
-                  </div>
-                  <div className="flex items-center gap-2 text-stone-600 dark:text-stone-300">
-                    <Linkedin className="w-4 h-4 text-[#0077b5]" />
-                    <a href="https://linkedin.com/in/gabrielius-uo" target="_blank" rel="noopener noreferrer" className="hover:underline">
-                      linkedin.com/in/gabrielius-uo
-                    </a>
-                  </div>
-                  <div className="flex items-center gap-2 text-stone-600 dark:text-stone-300">
-                    <FileText className="w-4 h-4 text-[#2d5a43] dark:text-[#7fd8ab]" />
-                    <a href="./gabrielius_uosis_cv.pdf" target="_blank" rel="noopener noreferrer" className="hover:underline">
-                      Download CV (PDF)
-                    </a>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Contact form */}
-              <div className="lg:col-span-7 rounded-2xl bg-stone-50 dark:bg-white/[0.03] border border-stone-200/80 dark:border-white/10 p-6 sm:p-8 space-y-5">
-                <div className="space-y-1">
-                  <h3 className="text-lg font-bold">Send a Message</h3>
-                  <p className="text-xs text-stone-500 dark:text-stone-400">
-                    Leave a message below and I'll get back to you as soon as possible.
-                  </p>
-                </div>
-
-                <AnimatePresence>
-                  {submitSuccess && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-2.5"
-                    >
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span>Thanks for reaching out! I'll reply soon.</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                <form onSubmit={handleFormSubmit} noValidate className="space-y-4 text-xs">
-                  <div>
-                    <label className="block font-medium text-stone-700 dark:text-stone-300 mb-1.5">
-                      Name
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.name}
-                      onChange={(e) => {
-                        setFormData({ ...formData, name: e.target.value });
-                        if (formErrors.name) setFormErrors({ ...formErrors, name: '' });
-                      }}
-                      placeholder="Your name"
-                      className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-white/5 border border-stone-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-stone-400 dark:focus:ring-stone-600 transition-all"
-                    />
-                    {formErrors.name && <p className="text-[#9e472d] mt-1">{formErrors.name}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block font-medium text-stone-700 dark:text-stone-300 mb-1.5">
-                      Email
-                    </label>
-                    <input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => {
-                        setFormData({ ...formData, email: e.target.value });
-                        if (formErrors.email) setFormErrors({ ...formErrors, email: '' });
-                      }}
-                      placeholder="you@example.com"
-                      className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-white/5 border border-stone-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-stone-400 dark:focus:ring-stone-600 transition-all"
-                    />
-                    {formErrors.email && <p className="text-[#9e472d] mt-1">{formErrors.email}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block font-medium text-stone-700 dark:text-stone-300 mb-1.5">
-                      Message
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={formData.message}
-                      onChange={(e) => {
-                        setFormData({ ...formData, message: e.target.value });
-                        if (formErrors.message) setFormErrors({ ...formErrors, message: '' });
-                      }}
-                      placeholder="Hi Gabrielius..."
-                      className="w-full px-4 py-2.5 rounded-xl bg-white dark:bg-white/5 border border-stone-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-stone-400 dark:focus:ring-stone-600 transition-all"
-                    />
-                    {formErrors.message && <p className="text-[#9e472d] mt-1">{formErrors.message}</p>}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full py-3 rounded-xl text-xs font-semibold bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-stone-200 transition-colors flex items-center justify-center gap-2"
-                  >
-                    {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                    <span>{isSubmitting ? 'Sending...' : 'Send Message'}</span>
-                  </button>
-                </form>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* ===================================================================
-          8. FOOTER
-      =================================================================== */}
-      <footer className="border-t border-stone-200/80 dark:border-[#262a34] py-10 px-4 sm:px-6 text-xs text-stone-500 dark:text-stone-400">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-stone-900 dark:text-white">Gabrielius Uosis</span>
-            <span>—</span>
-            <span>London & Loughborough, UK</span>
-          </div>
-
-          <div className="flex items-center gap-4 font-mono text-[11px]">
-            <a href="./gabrielius_uosis_cv.pdf" target="_blank" rel="noopener noreferrer" className="hover:underline">
-              CV (PDF)
-            </a>
-            <a href="https://github.com/GabrieliusUosis" target="_blank" rel="noopener noreferrer" className="hover:underline">
-              GitHub
-            </a>
-            <a href="https://linkedin.com/in/gabrielius-uo" target="_blank" rel="noopener noreferrer" className="hover:underline">
-              LinkedIn
-            </a>
-            <a href="#top" onClick={(e) => scrollToSection(e, 'top')} className="hover:underline">
-              Back to Top ↑
-            </a>
-          </div>
-        </div>
-      </footer>
-
-      {/* ===================================================================
-          MODAL: PROJECT DETAILS
-      =================================================================== */}
-      <AnimatePresence>
-        {activeDetailProject && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setActiveDetailProject(null)}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            />
-
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 16 }}
-              className="relative w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#14171d] border border-stone-200 dark:border-[#262a34] shadow-2xl p-6 sm:p-8 space-y-6"
+          <div className="max-w-5xl mx-auto w-full pt-5 flex items-center justify-between text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => jumpToChapter(1)}
+              className="inline-flex items-center gap-1.5 text-white hover:underline"
             >
-              <div className="flex items-start justify-between gap-4 pb-4 border-b border-stone-100 dark:border-[#262a34]">
-                <div>
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#e7f0eb] dark:bg-[#152e22] text-[#2d5a43] dark:text-[#7fd8ab]">
-                    {activeDetailProject.badge}
-                  </span>
-                  <h3 className="text-2xl font-bold mt-2">
-                    {activeDetailProject.title}
-                  </h3>
-                  <p className="text-xs text-stone-500 dark:text-stone-400 font-mono mt-1">
-                    {activeDetailProject.period}
-                  </p>
-                </div>
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to ash-lang Demo</span>
+            </button>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveDetailProject(null)}
-                  className="p-2 rounded-full bg-stone-100 dark:bg-white/10 hover:bg-stone-200 dark:hover:bg-white/20 transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+            <button
+              type="button"
+              onClick={() => jumpToChapter(3)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-zinc-950 hover:opacity-90"
+            >
+              <span>Next: Experience &amp; Contact</span>
+              <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
+            </button>
+          </div>
+        </section>
 
-              {/* Overview */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-stone-400">
-                  Overview
-                </h4>
-                <p className="text-sm text-stone-700 dark:text-stone-300 leading-relaxed">
-                  {activeDetailProject.overview}
-                </p>
-              </div>
-
-              {/* Metrics Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {activeDetailProject.metrics.map((m, i) => (
+        {/* -----------------------------------------------------------------
+            PAGE 4: EDUCATION, EXPERIENCE & CONTACT (Sunny Yellow + Deep Navy)
+        ----------------------------------------------------------------- */}
+        <section
+          ref={(el) => {
+            chapterRefs.current[3] = el;
+          }}
+          className="w-screen min-w-full min-h-[calc(100vh-56px)] snap-start shrink-0 bg-[#FACC15] text-zinc-950 px-6 sm:px-14 py-10 flex flex-col justify-between"
+        >
+          <div className="my-auto max-w-5xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7 space-y-4">
+              <h2 className="text-3xl font-black tracking-tight">
+                Education &amp; Experience
+              </h2>
+              <div className="space-y-3">
+                {EXPERIENCE.map((e) => (
                   <div
-                    key={i}
-                    className="p-3 rounded-2xl bg-stone-50 dark:bg-white/5 border border-stone-200/60 dark:border-white/5"
+                    key={e.org}
+                    className="p-4 rounded-2xl bg-white border-2 border-zinc-950 space-y-1"
                   >
-                    <div className="text-[10px] text-stone-500 dark:text-stone-400 font-mono">
-                      {m.label}
+                    <div className="font-extrabold text-sm">
+                      {e.role} — <span className="font-semibold text-zinc-600">{e.org}</span>
                     </div>
-                    <div className="text-xs sm:text-sm font-bold font-mono mt-0.5">
-                      {m.value}
-                    </div>
+                    <p className="text-xs text-zinc-700 leading-relaxed">{e.detail}</p>
                   </div>
                 ))}
               </div>
+            </div>
 
-              {/* How It's Built */}
-              <div className="space-y-2.5">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-stone-400">
-                  How It's Built
-                </h4>
-                <ul className="space-y-2 text-xs sm:text-sm text-stone-600 dark:text-stone-300">
-                  {activeDetailProject.architecture.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-stone-900 dark:bg-white shrink-0 mt-2" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+            <div className="lg:col-span-5 p-7 rounded-3xl bg-[#0F172A] text-white space-y-5 shadow-xl">
+              <h2 className="text-2xl font-black">Get in Touch</h2>
+              <p className="text-sm text-zinc-300 leading-relaxed">
+                Always happy to chat about graduate software engineering roles, internships, or any of the projects here.
+              </p>
+
+              <div className="p-3.5 rounded-xl bg-white/10 font-mono text-xs sm:text-sm font-bold text-[#FACC15] break-all">
+                {EMAIL_ADDRESS}
               </div>
 
-              {/* Key Challenges */}
-              <div className="space-y-2.5">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-stone-400">
-                  Key Challenges
-                </h4>
-                <ul className="space-y-2 text-xs sm:text-sm text-stone-600 dark:text-stone-300">
-                  {activeDetailProject.challenges.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2.5">
-                      <ShieldCheck className="w-4 h-4 text-[#2d5a43] dark:text-[#7fd8ab] shrink-0 mt-0.5" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Tech Stack */}
-              <div className="pt-2 border-t border-stone-100 dark:border-[#262a34] flex flex-wrap gap-2 items-center justify-between">
-                <div className="flex flex-wrap gap-1.5">
-                  {activeDetailProject.techTags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2.5 py-1 rounded-lg text-xs font-mono bg-stone-100 dark:bg-white/5 text-stone-700 dark:text-stone-300"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
+              <div className="flex flex-col gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className={`w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
+                    copiedEmail
+                      ? 'bg-[#10B981] text-white'
+                      : 'bg-[#FACC15] text-zinc-950 hover:opacity-95'
+                  }`}
+                >
+                  {copiedEmail ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  <span>{copiedEmail ? 'Email copied to clipboard! ✓' : 'Copy Email'}</span>
+                </button>
 
                 <a
-                  href={activeDetailProject.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-stone-900 dark:bg-white text-white dark:text-stone-900 hover:bg-stone-800 dark:hover:bg-stone-200 transition-colors"
+                  href={`mailto:${EMAIL_ADDRESS}`}
+                  className="w-full py-2.5 rounded-xl border border-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors"
                 >
-                  <Github className="w-3.5 h-3.5" />
-                  <span>View on GitHub</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <Mail className="w-4 h-4" />
+                  <span>Open Mail Client ↗</span>
                 </a>
+
+                <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold pt-1">
+                  <a
+                    href={CV_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 rounded-xl bg-white text-zinc-950 hover:bg-zinc-100"
+                  >
+                    CV (PDF)
+                  </a>
+                  <a
+                    href={GITHUB_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 rounded-xl border border-white/30 hover:bg-white/10"
+                  >
+                    GitHub
+                  </a>
+                  <a
+                    href={LINKEDIN_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 rounded-xl border border-white/30 hover:bg-white/10"
+                  >
+                    LinkedIn
+                  </a>
+                </div>
               </div>
-            </motion.div>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+
+          <div className="max-w-5xl mx-auto w-full pt-5 flex items-center justify-between text-xs font-bold text-zinc-900">
+            <button
+              type="button"
+              onClick={() => jumpToChapter(2)}
+              className="inline-flex items-center gap-1.5 hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Projects</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => jumpToChapter(0)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950 text-white hover:opacity-90"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 animate-swoosh-left" />
+              <span>Back to Intro</span>
+            </button>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }
