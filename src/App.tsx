@@ -265,6 +265,8 @@ const CHAPTERS = [
 export default function App() {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const chapterRefs = useRef<(HTMLElement | null)[]>([]);
+  const activeChapterRef = useRef<number>(0);
+  const wheelLockRef = useRef<boolean>(false);
 
   const [activeChapter, setActiveChapter] = useState<number>(0);
   const [copiedEmail, setCopiedEmail] = useState<boolean>(false);
@@ -280,6 +282,8 @@ export default function App() {
 
   const jumpToChapter = useCallback((idx: number) => {
     const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
+    activeChapterRef.current = clamped;
+    setActiveChapter(clamped);
     const el = chapterRefs.current[clamped];
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
@@ -292,44 +296,39 @@ export default function App() {
     if (!track) return;
 
     const handleScroll = () => {
+      if (wheelLockRef.current) return;
       const width = track.clientWidth || 1;
-      const idx = Math.round(track.scrollLeft / width);
-      setActiveChapter(Math.max(0, Math.min(CHAPTERS.length - 1, idx)));
+      const idx = Math.max(0, Math.min(CHAPTERS.length - 1, Math.round(track.scrollLeft / width)));
+      activeChapterRef.current = idx;
+      setActiveChapter(idx);
     };
 
     track.addEventListener('scroll', handleScroll, { passive: true });
     return () => track.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Mouse wheel vertical -> horizontal translation (preserving vertical scroll when content overflows)
+  // Sticky single-flick wheel navigation across horizontal chapters
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
 
     const handleWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-
-      const hasVerticalOverflow =
-        document.documentElement.scrollHeight > window.innerHeight + 6;
-      const scrollingDown = e.deltaY > 0;
-      const scrollingUp = e.deltaY < 0;
-      const atTop = window.scrollY <= 1;
-      const atBottom =
-        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-
-      if (hasVerticalOverflow) {
-        if ((scrollingDown && !atBottom) || (scrollingUp && !atTop)) {
-          return;
-        }
-      }
-
       e.preventDefault();
-      track.scrollLeft += e.deltaY * 1.15;
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (Math.abs(delta) < 18) return;
+      if (wheelLockRef.current) return;
+
+      wheelLockRef.current = true;
+      const nextIdx = delta > 0 ? activeChapterRef.current + 1 : activeChapterRef.current - 1;
+      jumpToChapter(nextIdx);
+      window.setTimeout(() => {
+        wheelLockRef.current = false;
+      }, 550);
     };
 
     track.addEventListener('wheel', handleWheel, { passive: false });
     return () => track.removeEventListener('wheel', handleWheel);
-  }, []);
+  }, [jumpToChapter]);
 
   // Keyboard Left / Right arrow navigation across chapters
   useEffect(() => {
@@ -450,11 +449,11 @@ export default function App() {
   });
 
   return (
-    <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-900">
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-zinc-950 text-zinc-900">
       {/* =====================================================================
           TOP NAVIGATION BAR
       ===================================================================== */}
-      <header className="sticky top-0 z-40 h-14 bg-zinc-950 text-white border-b border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-3">
+      <header className="shrink-0 z-40 h-14 bg-zinc-950 text-white border-b border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -528,7 +527,7 @@ export default function App() {
       ===================================================================== */}
       <main
         ref={trackRef}
-        className="h-track flex-1 flex overflow-x-auto snap-x snap-proximity"
+        className="no-scrollbar flex-1 h-[calc(100vh-56px)] flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory scroll-smooth"
       >
         {/* -----------------------------------------------------------------
             PAGE 1: INTRO (Electric Cobalt Blue + Sunny Yellow)
@@ -537,7 +536,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[0] = el;
           }}
-          className="w-screen min-w-full min-h-[calc(100vh-56px)] snap-start shrink-0 bg-[#1D4ED8] text-white px-6 sm:px-14 py-10 sm:py-14 flex flex-col justify-between"
+          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#1D4ED8] text-white px-6 sm:px-14 py-8 sm:py-12 flex flex-col justify-between"
         >
           <div className="my-auto max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 items-center">
             <div className="md:col-span-4 flex justify-center md:justify-start">
@@ -656,7 +655,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[1] = el;
           }}
-          className="w-screen min-w-full min-h-[calc(100vh-56px)] snap-start shrink-0 bg-[#ECFDF5] text-zinc-900 px-6 sm:px-14 py-10 flex flex-col justify-between"
+          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#ECFDF5] text-zinc-900 px-6 sm:px-14 py-6 sm:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1035,7 +1034,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[2] = el;
           }}
-          className="w-screen min-w-full min-h-[calc(100vh-56px)] snap-start shrink-0 bg-[#EA580C] text-white px-6 sm:px-14 py-10 flex flex-col justify-between"
+          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#EA580C] text-white px-6 sm:px-14 py-6 sm:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full space-y-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1117,7 +1116,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[3] = el;
           }}
-          className="w-screen min-w-full min-h-[calc(100vh-56px)] snap-start shrink-0 bg-[#FACC15] text-zinc-950 px-6 sm:px-14 py-10 flex flex-col justify-between"
+          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#FACC15] text-zinc-950 px-6 sm:px-14 py-6 sm:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-4">
