@@ -8,7 +8,8 @@ import {
   FileText,
   Github,
   Linkedin,
-  Mail
+  Mail,
+  Terminal
 } from 'lucide-react';
 
 // ============================================================================
@@ -20,6 +21,7 @@ const GITHUB_URL = 'https://github.com/GabrieliusUosis';
 const LINKEDIN_URL = 'https://linkedin.com/in/gabrielius-uo';
 const CV_URL = './gabrielius_uosis_cv.pdf';
 const ASH_LANG_REPO = 'https://github.com/GabrieliusUosis/ash-lang';
+const ASH_ONLINE_URL = 'https://gabrieliusuosis.github.io/ash-online/';
 
 interface ProjectCardItem {
   id: string;
@@ -41,7 +43,7 @@ const PROJECTS: ProjectCardItem[] = [
     summary:
       'A mobile app I built in Android Studio to track and look after houseplants, managing watering schedules and care routines.',
     stack: 'Kotlin · Android Studio',
-    repoPlaceholder: 'Link coming soon',
+    repoPlaceholder: 'Repo coming soon',
     cardBg: '#D1FAE5',
     accentColor: '#065F46'
   },
@@ -63,7 +65,7 @@ const PROJECTS: ProjectCardItem[] = [
     summary:
       'A full-stack web application for organising team projects and tasks, built with a React frontend, a Node.js backend API, and a PostgreSQL database hosted on a Google Cloud Linux VM.',
     stack: 'React · Node.js · PostgreSQL · Google Cloud Platform',
-    repoUrl: 'https://github.com/GabrieliusUosis',
+    repoPlaceholder: 'University Project',
     cardBg: '#F3E8FF',
     accentColor: '#6B21A8'
   },
@@ -85,6 +87,7 @@ const PROJECTS: ProjectCardItem[] = [
     summary:
       'Built for the Meta Hackathon UK, using Python algorithms and dynamic programming to solve timed mathematical challenges.',
     stack: 'Python · Algorithms',
+    repoPlaceholder: 'Hackathon Project',
     cardBg: '#FFE4E6',
     accentColor: '#9F1239'
   },
@@ -93,8 +96,9 @@ const PROJECTS: ProjectCardItem[] = [
     title: 'Adapt Student Revision App',
     tag: 'Software Internship',
     summary:
-      'Worked as a software intern in London building React Native screens and interactive quiz features for a student revision mobile app.',
+      'Built cross-platform React Native screens, reusable UI components, and interactive revision quiz flows for a student mobile app in London.',
     stack: 'JavaScript · React Native',
+    repoPlaceholder: 'Internship Project',
     cardBg: '#CCFBF1',
     accentColor: '#115E59'
   }
@@ -123,7 +127,7 @@ const EXPERIENCE: ExperienceEntry[] = [
     role: 'Software Intern',
     org: 'Adapt, London',
     detail:
-      'Built core UI modules and interactive quiz features in React Native and JavaScript.'
+      'Collaborated with the product and engineering team in London to deliver mobile features and quiz workflows in React Native and JavaScript.'
   },
   {
     role: 'Work Experience',
@@ -162,9 +166,9 @@ const ASH_MACHINES: Record<AshMachineKey, AshMachine> = {
     start: 'r0',
     accept: ['r0'],
     states: [
-      { id: 'r0', x: 65, y: 78 },
-      { id: 'r1', x: 175, y: 78 },
-      { id: 'r2', x: 285, y: 78 }
+      { id: 'r0', x: 70, y: 82 },
+      { id: 'r1', x: 180, y: 82 },
+      { id: 'r2', x: 290, y: 82 }
     ],
     transitions: [
       { from: 'r0', to: 'r0', sym: '0', type: 'loop', lineIdx: 6 },
@@ -196,8 +200,8 @@ const ASH_MACHINES: Record<AshMachineKey, AshMachine> = {
     start: 's0',
     accept: ['s1'],
     states: [
-      { id: 's0', x: 110, y: 78 },
-      { id: 's1', x: 245, y: 78 }
+      { id: 's0', x: 115, y: 82 },
+      { id: 's1', x: 250, y: 82 }
     ],
     transitions: [
       { from: 's0', to: 's1', sym: '0', type: 'top', lineIdx: 6 },
@@ -225,8 +229,8 @@ const ASH_MACHINES: Record<AshMachineKey, AshMachine> = {
     start: 'q_even',
     accept: ['q_even'],
     states: [
-      { id: 'q_even', x: 110, y: 78 },
-      { id: 'q_odd', x: 245, y: 78 }
+      { id: 'q_even', x: 115, y: 82 },
+      { id: 'q_odd', x: 250, y: 82 }
     ],
     transitions: [
       { from: 'q_even', to: 'q_odd', sym: '0', type: 'top', lineIdx: 6 },
@@ -252,10 +256,10 @@ const ASH_MACHINES: Record<AshMachineKey, AshMachine> = {
 };
 
 const CHAPTERS = [
-  { id: 0, label: 'Intro', nextLabel: 'ash-lang Demo' },
-  { id: 1, label: 'ash-lang Demo', nextLabel: 'Projects' },
-  { id: 2, label: 'Projects', nextLabel: 'Experience & Contact' },
-  { id: 3, label: 'Experience & Contact', nextLabel: '' }
+  { id: 0, slug: 'intro', label: 'Intro', shortLabel: 'Intro', nextLabel: 'ash-lang Demo' },
+  { id: 1, slug: 'ash-lang', label: 'ash-lang Demo', shortLabel: 'ash-lang', nextLabel: 'Projects' },
+  { id: 2, slug: 'projects', label: 'Projects', shortLabel: 'Projects', nextLabel: 'Experience & Contact' },
+  { id: 3, slug: 'experience', label: 'Experience & Contact', shortLabel: 'Experience', nextLabel: '' }
 ];
 
 // ============================================================================
@@ -277,20 +281,57 @@ export default function App() {
   const [ashStep, setAshStep] = useState<number>(0);
   const [ashState, setAshState] = useState<string>('r0');
   const [ashLastEdge, setAshLastEdge] = useState<AshTransition | null>(null);
-  const [ashTrace, setAshTrace] = useState<string[]>([]);
+  const [ashSteps, setAshSteps] = useState<AshTransition[]>([]);
+  const [ashEmptyNote, setAshEmptyNote] = useState<string | null>(null);
+  const [ashStarted, setAshStarted] = useState<boolean>(false);
   const [ashError, setAshError] = useState<string | null>(null);
 
-  const jumpToChapter = useCallback((idx: number) => {
-    const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
-    activeChapterRef.current = clamped;
-    setActiveChapter(clamped);
-    const el = chapterRefs.current[clamped];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
-    }
-  }, []);
+  const jumpToChapter = useCallback(
+    (idx: number, updateHash = true, instant = false) => {
+      const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
+      activeChapterRef.current = clamped;
+      setActiveChapter(clamped);
 
-  // Track active chapter on horizontal scroll
+      if (updateHash) {
+        const targetHash = `#${CHAPTERS[clamped].slug}`;
+        if (window.location.hash !== targetHash) {
+          window.history.replaceState(null, '', targetHash);
+        }
+      }
+
+      const el = chapterRefs.current[clamped];
+      if (el) {
+        const prefersReduced =
+          typeof window !== 'undefined' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({
+          behavior: instant || prefersReduced ? 'auto' : 'smooth',
+          inline: 'start',
+          block: 'nearest'
+        });
+      }
+    },
+    []
+  );
+
+  // Sync URL hash on initial load and browser hashchange
+  useEffect(() => {
+    const syncFromHash = (instant: boolean) => {
+      const slug = window.location.hash.replace('#', '').toLowerCase();
+      if (!slug) return;
+      const match = CHAPTERS.find((c) => c.slug === slug);
+      if (match) {
+        jumpToChapter(match.id, false, instant);
+      }
+    };
+
+    syncFromHash(true);
+    const onHashChange = () => syncFromHash(false);
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [jumpToChapter]);
+
+  // Track active chapter on horizontal scroll and keep URL hash updated
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
@@ -299,8 +340,14 @@ export default function App() {
       if (wheelLockRef.current) return;
       const width = track.clientWidth || 1;
       const idx = Math.max(0, Math.min(CHAPTERS.length - 1, Math.round(track.scrollLeft / width)));
-      activeChapterRef.current = idx;
-      setActiveChapter(idx);
+      if (idx !== activeChapterRef.current) {
+        activeChapterRef.current = idx;
+        setActiveChapter(idx);
+        const targetHash = `#${CHAPTERS[idx].slug}`;
+        if (window.location.hash !== targetHash) {
+          window.history.replaceState(null, '', targetHash);
+        }
+      }
     };
 
     track.addEventListener('scroll', handleScroll, { passive: true });
@@ -308,11 +355,24 @@ export default function App() {
   }, []);
 
   // Sticky single-flick wheel navigation across horizontal chapters
+  // Allows native vertical scrolling when an active chapter overflows vertically
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
 
     const handleWheel = (e: WheelEvent) => {
+      const section = chapterRefs.current[activeChapterRef.current];
+      const isVerticalGesture = Math.abs(e.deltaY) > Math.abs(e.deltaX);
+
+      if (isVerticalGesture && section && section.scrollHeight > section.clientHeight + 2) {
+        const canScrollDown =
+          e.deltaY > 0 && section.scrollTop + section.clientHeight < section.scrollHeight - 2;
+        const canScrollUp = e.deltaY < 0 && section.scrollTop > 2;
+        if (canScrollDown || canScrollUp) {
+          return;
+        }
+      }
+
       e.preventDefault();
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       if (Math.abs(delta) < 18) return;
@@ -375,7 +435,9 @@ export default function App() {
       setAshStep(0);
       setAshState(m.start);
       setAshLastEdge(null);
-      setAshTrace([]);
+      setAshSteps([]);
+      setAshEmptyNote(null);
+      setAshStarted(false);
       setAshError(null);
     },
     [ashKey]
@@ -394,7 +456,7 @@ export default function App() {
   const stepAsh = () => {
     const m = ASH_MACHINES[ashKey];
     const str = ashInput.trim();
-    if (ashError || ashStep >= str.length) return;
+    if (str.length === 0 || ashError || (ashStarted && ashStep >= str.length)) return;
     const sym = str[ashStep];
     if (sym !== '0' && sym !== '1') {
       setAshError(`Symbol '${sym}' is not in the alphabet {"0", "1"}`);
@@ -402,8 +464,10 @@ export default function App() {
     }
     const edge = m.transitions.find((t) => t.from === ashState && t.sym === sym);
     if (!edge) return;
+    setAshStarted(true);
+    setAshEmptyNote(null);
     setAshLastEdge(edge);
-    setAshTrace((prev) => [...prev, `${ashState} --(${sym})--> ${edge.to}`]);
+    setAshSteps((prev) => [...prev, edge]);
     setAshState(edge.to);
     setAshStep((prev) => prev + 1);
   };
@@ -411,9 +475,31 @@ export default function App() {
   const runAsh = () => {
     const m = ASH_MACHINES[ashKey];
     const str = ashInput.trim();
+
+    if (str.length === 0) {
+      if (ashKey === 'DivisibleByThree') {
+        setAshStarted(false);
+        setAshStep(0);
+        setAshState(m.start);
+        setAshLastEdge(null);
+        setAshSteps([]);
+        setAshEmptyNote(null);
+        setAshError('Enter a binary string (0s and 1s)');
+        return;
+      }
+      setAshStarted(true);
+      setAshStep(0);
+      setAshState(m.start);
+      setAshLastEdge(null);
+      setAshSteps([]);
+      setAshError(null);
+      setAshEmptyNote(`Empty string (ε): stayed in start state ${m.start}`);
+      return;
+    }
+
     let curState = m.start;
     let lastEdge: AshTransition | null = null;
-    const trace: string[] = [];
+    const recordedSteps: AshTransition[] = [];
     let err: string | null = null;
     let completedSteps = 0;
 
@@ -426,48 +512,72 @@ export default function App() {
       const edge = m.transitions.find((t) => t.from === curState && t.sym === sym);
       if (!edge) break;
       lastEdge = edge;
-      trace.push(`${curState} --(${sym})--> ${edge.to}`);
+      recordedSteps.push(edge);
       curState = edge.to;
       completedSteps++;
     }
 
+    setAshStarted(true);
+    setAshEmptyNote(null);
     setAshStep(completedSteps);
     setAshState(curState);
     setAshLastEdge(lastEdge);
-    setAshTrace(trace);
+    setAshSteps(recordedSteps);
     setAshError(err);
   };
 
   const currentMachine = ASH_MACHINES[ashKey];
   const trimmedInput = ashInput.trim();
-  const isFinished = ashStep >= trimmedInput.length && !ashError;
+  const isFinished = ashStarted && !ashError && ashStep >= trimmedInput.length;
   const isAccepted = currentMachine.accept.includes(ashState);
+  const stepDisabled = isFinished || Boolean(ashError) || trimmedInput.length === 0;
+
+  const continuousTrace =
+    ashSteps.length > 0
+      ? ashSteps[0].from + ashSteps.map((s) => ` --(${s.sym})--> ${s.to}`).join('')
+      : null;
+
+  const editorStatus = ashError
+    ? { text: 'alphabet error', cls: 'text-rose-400 font-semibold' }
+    : isFinished
+      ? {
+          text: isAccepted ? 'accepted' : 'rejected',
+          cls: isAccepted ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'
+        }
+      : ashLastEdge
+        ? { text: 'active rule', cls: 'text-emerald-400' }
+        : { text: 'ready', cls: 'text-zinc-400' };
 
   const stateMap: Record<string, { id: string; x: number; y: number }> = {};
   currentMachine.states.forEach((s) => {
     stateMap[s.id] = s;
   });
 
+  const R = 22;
+
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-zinc-950 text-zinc-900">
       {/* =====================================================================
           TOP NAVIGATION BAR
       ===================================================================== */}
-      <header className="shrink-0 z-40 h-14 bg-zinc-950 text-white border-b border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <header className="shrink-0 z-40 h-14 bg-zinc-950 text-white border-b border-zinc-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={() => jumpToChapter(0)}
-            className="font-bold text-sm tracking-tight hover:text-[#FACC15] transition-colors"
+            className="font-bold text-xs sm:text-sm tracking-tight whitespace-nowrap shrink-0 hover:text-[#FACC15] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] rounded"
           >
             Gabrielius Uosis
           </button>
-          <span className="hidden md:inline text-xs text-zinc-400">
+          <span className="hidden xl:inline whitespace-nowrap text-xs text-zinc-400">
             · Scroll sideways or pick a page
           </span>
         </div>
 
-        <nav className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto" aria-label="Page chapters">
+        <nav
+          className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar"
+          aria-label="Page chapters"
+        >
           {CHAPTERS.map((ch) => {
             const active = activeChapter === ch.id;
             return (
@@ -475,13 +585,14 @@ export default function App() {
                 key={ch.id}
                 type="button"
                 onClick={() => jumpToChapter(ch.id)}
-                className={`px-2.5 sm:px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`px-2 sm:px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] ${
                   active
                     ? 'bg-white text-zinc-950'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                {ch.label}
+                <span className="sm:hidden">{ch.shortLabel}</span>
+                <span className="hidden sm:inline">{ch.label}</span>
               </button>
             );
           })}
@@ -489,22 +600,24 @@ export default function App() {
             href={CV_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-1 sm:ml-2 px-3 py-1 rounded-full text-xs font-bold bg-[#FACC15] text-zinc-950 hover:opacity-90 whitespace-nowrap"
+            className="ml-0.5 sm:ml-2 px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold bg-[#FACC15] text-zinc-950 hover:opacity-90 whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            CV (PDF) ↗
+            <span className="sm:hidden">CV ↗</span>
+            <span className="hidden sm:inline">CV (PDF) ↗</span>
           </a>
         </nav>
       </header>
 
       {/* =====================================================================
-          FLOATING HCI DIRECTIONAL EDGE ARROWS (Desktop cues)
+          FLOATING HCI DIRECTIONAL EDGE ARROWS (Compact at xl, label at 2xl)
       ===================================================================== */}
       {activeChapter > 0 && (
         <button
           type="button"
           onClick={() => jumpToChapter(activeChapter - 1)}
+          title="Previous section"
           aria-label="Scroll left to previous section"
-          className="hidden xl:flex fixed left-3 top-1/2 -translate-y-1/2 z-30 items-center justify-center w-10 h-10 rounded-full bg-zinc-950/85 text-white border border-white/25 shadow-lg hover:bg-zinc-950 transition-colors"
+          className="hidden xl:flex fixed left-3 top-1/2 -translate-y-1/2 z-30 items-center justify-center w-10 h-10 rounded-full bg-zinc-950/85 text-white border border-white/25 shadow-lg hover:bg-zinc-950 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
         >
           <ArrowLeft className="w-4 h-4 animate-swoosh-left" />
         </button>
@@ -514,10 +627,13 @@ export default function App() {
         <button
           type="button"
           onClick={() => jumpToChapter(activeChapter + 1)}
+          title={`Next: ${CHAPTERS[activeChapter].nextLabel}`}
           aria-label={`Scroll right to ${CHAPTERS[activeChapter].nextLabel}`}
-          className="hidden xl:flex fixed right-3 top-1/2 -translate-y-1/2 z-30 items-center gap-2 pl-3.5 pr-3 py-2 rounded-full bg-zinc-950/90 text-[#FACC15] border border-white/25 shadow-xl hover:bg-zinc-950 transition-colors"
+          className="hidden xl:flex fixed right-3 top-1/2 -translate-y-1/2 z-30 items-center justify-center w-10 h-10 2xl:w-auto 2xl:gap-2 2xl:pl-3.5 2xl:pr-3 2xl:py-2 rounded-full bg-zinc-950/90 text-[#FACC15] border border-white/25 shadow-xl hover:bg-zinc-950 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
         >
-          <span className="text-xs font-bold">{CHAPTERS[activeChapter].nextLabel}</span>
+          <span className="hidden 2xl:inline text-xs font-bold">
+            {CHAPTERS[activeChapter].nextLabel}
+          </span>
           <ArrowRight className="w-4 h-4 animate-swoosh-right" />
         </button>
       )}
@@ -536,7 +652,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[0] = el;
           }}
-          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#1D4ED8] text-white px-6 sm:px-14 py-8 sm:py-12 flex flex-col justify-between"
+          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#1D4ED8] text-white px-5 sm:px-14 xl:px-20 py-8 sm:py-12 flex flex-col justify-between"
         >
           <div className="my-auto max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 items-center">
             <div className="md:col-span-4 flex justify-center md:justify-start">
@@ -553,7 +669,7 @@ export default function App() {
             </div>
 
             <div className="md:col-span-8 space-y-5">
-              <div className="inline-block px-3.5 py-1 rounded-full bg-[#FACC15] text-zinc-950 text-xs font-bold">
+              <div className="inline-block px-3.5 py-1.5 rounded-2xl sm:rounded-full bg-[#FACC15] text-zinc-950 text-xs font-bold">
                 Computer Science Student · Loughborough University
               </div>
 
@@ -567,7 +683,7 @@ export default function App() {
                   href={ASH_LANG_REPO}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline decoration-2 underline-offset-4 font-bold text-white hover:text-[#FACC15] transition-colors"
+                  className="underline decoration-2 underline-offset-4 font-bold text-white hover:text-[#FACC15] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] rounded"
                 >
                   ash-lang
                 </a>
@@ -578,7 +694,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => jumpToChapter(1)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FACC15] text-zinc-950 text-xs font-bold hover:opacity-95 transition-opacity shadow-sm"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FACC15] text-zinc-950 text-xs font-bold hover:opacity-95 transition-opacity shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <span>Try ash-lang Demo</span>
                   <ArrowRight className="w-4 h-4 animate-swoosh-right" />
@@ -588,7 +704,7 @@ export default function App() {
                   href={CV_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-bold hover:bg-blue-50 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-bold hover:bg-blue-50 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>Open CV (PDF)</span>
@@ -599,7 +715,7 @@ export default function App() {
                   href={GITHUB_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border-2 border-white/60 text-white text-xs font-bold hover:bg-white/10 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border-2 border-white/60 text-white text-xs font-bold hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
                 >
                   <Github className="w-3.5 h-3.5" />
                   <span>GitHub</span>
@@ -610,7 +726,7 @@ export default function App() {
                   href={LINKEDIN_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border-2 border-white/60 text-white text-xs font-bold hover:bg-white/10 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border-2 border-white/60 text-white text-xs font-bold hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
                 >
                   <Linkedin className="w-3.5 h-3.5" />
                   <span>LinkedIn</span>
@@ -620,14 +736,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] ${
                     copiedEmail
                       ? 'bg-[#10B981] text-white border-2 border-[#10B981]'
                       : 'border-2 border-white/60 text-white hover:bg-white/10'
                   }`}
                 >
                   {copiedEmail ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedEmail ? 'Email copied to clipboard! ✓' : 'Copy Email'}</span>
+                  <span>{copiedEmail ? 'Email copied!' : 'Copy Email'}</span>
                 </button>
               </div>
             </div>
@@ -638,10 +754,11 @@ export default function App() {
             <button
               type="button"
               onClick={() => jumpToChapter(1)}
-              className="inline-flex items-center gap-3 px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl sm:rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
             >
-              <span>Scroll sideways to explore · Next: ash-lang Demo</span>
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#FACC15] text-zinc-950">
+              <span className="sm:hidden">Scroll sideways · Next: ash-lang</span>
+              <span className="hidden sm:inline">Scroll sideways to explore · Next: ash-lang Demo</span>
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#FACC15] text-zinc-950 shrink-0">
                 <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
               </span>
             </button>
@@ -655,7 +772,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[1] = el;
           }}
-          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#ECFDF5] text-zinc-900 px-6 sm:px-14 py-6 sm:py-10 flex flex-col justify-between"
+          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#ECFDF5] text-zinc-900 px-5 sm:px-14 xl:px-20 py-6 sm:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -671,16 +788,29 @@ export default function App() {
                 </p>
               </div>
 
-              <a
-                href={ASH_LANG_REPO}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-bold hover:opacity-90"
-              >
-                <Github className="w-3.5 h-3.5" />
-                <span>View Repo</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href={ASH_ONLINE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FACC15] text-zinc-950 border-2 border-zinc-900 text-xs font-bold hover:bg-[#FDE047] transition-colors shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+                >
+                  <Terminal className="w-3.5 h-3.5" />
+                  <span>Open Online IDE</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+
+                <a
+                  href={ASH_LANG_REPO}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 text-white border-2 border-zinc-900 text-xs font-bold hover:opacity-90 transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669]"
+                >
+                  <Github className="w-3.5 h-3.5" />
+                  <span>View Repo</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
 
             {/* Interactive ash-lang DFA Simulator Card */}
@@ -694,8 +824,10 @@ export default function App() {
                       <button
                         key={key}
                         type="button"
+                        role="tab"
+                        aria-selected={active}
                         onClick={() => handleSelectMachine(key)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border-2 border-zinc-900 transition-colors ${
+                        className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold border-2 border-zinc-900 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 ${
                           active
                             ? 'bg-zinc-900 text-white'
                             : 'bg-white text-zinc-900 hover:bg-zinc-100'
@@ -715,27 +847,28 @@ export default function App() {
                       value={ashInput}
                       maxLength={14}
                       onChange={(e) => handleInputChange(e.target.value)}
-                      className="w-24 px-2 py-1 rounded-lg text-xs font-mono border-2 border-zinc-900 bg-white text-zinc-900 focus:outline-none"
+                      className="w-24 px-2 py-1 rounded-lg text-xs font-mono border-2 border-zinc-900 bg-white text-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-1"
                     />
                   </label>
                   <button
                     type="button"
+                    disabled={stepDisabled}
                     onClick={stepAsh}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold border-2 border-zinc-900 bg-white text-zinc-900 hover:bg-zinc-100"
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold border-2 border-zinc-900 bg-white text-zinc-900 hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
                   >
                     Step
                   </button>
                   <button
                     type="button"
                     onClick={runAsh}
-                    className="px-3 py-1 rounded-lg text-xs font-bold border-2 border-zinc-900 bg-zinc-900 text-white hover:opacity-90"
+                    className="px-3 py-1 rounded-lg text-xs font-bold border-2 border-zinc-900 bg-zinc-900 text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
                   >
                     Run
                   </button>
                   <button
                     type="button"
                     onClick={() => resetAsh()}
-                    className="px-2 py-1 text-xs font-semibold text-zinc-800 hover:underline"
+                    className="px-2.5 py-1 rounded-lg text-xs font-bold border-2 border-zinc-900 bg-transparent text-zinc-900 hover:bg-white/60 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900"
                   >
                     Reset
                   </button>
@@ -744,27 +877,40 @@ export default function App() {
 
               {/* Side-by-side .ash Source Code & SVG State Graph */}
               <div className="grid grid-cols-1 md:grid-cols-12 divide-y-2 md:divide-y-0 md:divide-x-2 divide-zinc-900">
-                <div className="md:col-span-5 bg-zinc-950 text-zinc-100 p-4 font-mono text-xs overflow-x-auto">
-                  <div className="text-zinc-400 pb-2 mb-2 border-b border-zinc-800 flex justify-between">
-                    <span>demo.ash</span>
-                    <span className="text-emerald-400">
-                      {ashLastEdge ? 'active rule' : 'ready'}
-                    </span>
+                <div className="md:col-span-5 bg-zinc-950 text-zinc-100 p-4 font-mono text-xs overflow-x-auto flex flex-col justify-between">
+                  <div>
+                    <div className="text-zinc-400 pb-2 mb-2 border-b border-zinc-800 flex justify-between">
+                      <span>demo.ash</span>
+                      <span className={editorStatus.cls}>{editorStatus.text}</span>
+                    </div>
+                    <div className="leading-relaxed">
+                      {currentMachine.codeLines.map((line, idx) => {
+                        const isHit = ashLastEdge?.lineIdx === idx;
+                        return (
+                          <div
+                            key={idx}
+                            className={`px-1.5 rounded whitespace-pre ${
+                              isHit ? 'bg-emerald-500/25 text-emerald-300 font-bold' : ''
+                            }`}
+                          >
+                            {line}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="leading-relaxed">
-                    {currentMachine.codeLines.map((line, idx) => {
-                      const isHit = ashLastEdge?.lineIdx === idx;
-                      return (
-                        <div
-                          key={idx}
-                          className={`px-1.5 rounded whitespace-pre ${
-                            isHit ? 'bg-emerald-500/25 text-emerald-300 font-bold' : ''
-                          }`}
-                        >
-                          {line}
-                        </div>
-                      );
-                    })}
+
+                  <div className="pt-2.5 mt-3 border-t border-zinc-800 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-zinc-500">Preset preview</span>
+                    <a
+                      href={ASH_ONLINE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-emerald-400 hover:text-[#FACC15] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15] rounded"
+                    >
+                      <span>Test custom code in IDE</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </a>
                   </div>
                 </div>
 
@@ -787,7 +933,7 @@ export default function App() {
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-900 font-mono font-bold shrink-0">
-                        state: {ashState}
+                        {ashStarted ? `state: ${ashState}` : `ready (${ashState})`}
                       </span>
                     )}
                   </div>
@@ -795,8 +941,8 @@ export default function App() {
                   {/* SVG State Diagram */}
                   <div className="border-2 border-zinc-200 rounded-lg bg-zinc-50 p-2">
                     <svg
-                      viewBox="0 0 355 142"
-                      className="w-full h-[146px] block select-none"
+                      viewBox="0 0 360 156"
+                      className="w-full h-[156px] block select-none"
                       aria-label="DFA State Diagram"
                     >
                       <defs>
@@ -826,9 +972,9 @@ export default function App() {
 
                       {/* Start arrow */}
                       <line
-                        x1={stateMap[currentMachine.start].x - 36}
+                        x1={stateMap[currentMachine.start].x - 42}
                         y1={stateMap[currentMachine.start].y}
-                        x2={stateMap[currentMachine.start].x - 22}
+                        x2={stateMap[currentMachine.start].x - R - 4}
                         y2={stateMap[currentMachine.start].y}
                         stroke="#52525b"
                         strokeWidth={1.5}
@@ -839,7 +985,6 @@ export default function App() {
                       {currentMachine.transitions.map((t, idx) => {
                         const s1 = stateMap[t.from];
                         const s2 = stateMap[t.to];
-                        const R = 19;
                         const act =
                           ashLastEdge &&
                           ashLastEdge.from === t.from &&
@@ -850,7 +995,7 @@ export default function App() {
                         const marker = act ? 'url(#arr-hit)' : 'url(#arr-base)';
 
                         if (t.type === 'loop') {
-                          const d = `M ${s1.x - 8} ${s1.y - R} C ${s1.x - 18} ${s1.y - R - 31}, ${s1.x + 18} ${s1.y - R - 31}, ${s1.x + 8} ${s1.y - R - 3}`;
+                          const d = `M ${s1.x - 9} ${s1.y - 20} C ${s1.x - 20} ${s1.y - 55}, ${s1.x + 20} ${s1.y - 55}, ${s1.x + 9} ${s1.y - 24}`;
                           return (
                             <g key={idx}>
                               <path
@@ -862,7 +1007,7 @@ export default function App() {
                               />
                               <text
                                 x={s1.x}
-                                y={s1.y - R - 25}
+                                y={s1.y - 51}
                                 textAnchor="middle"
                                 fill={act ? '#059669' : '#18181b'}
                                 fontSize={11}
@@ -877,8 +1022,8 @@ export default function App() {
 
                         if (t.type === 'top') {
                           const mx = (s1.x + s2.x) / 2;
-                          const cy = s1.y - 36;
-                          const d = `M ${s1.x + 12} ${s1.y - R + 4} Q ${mx} ${cy} ${s2.x - 14} ${s2.y - R + 2}`;
+                          const cy = s1.y - 44;
+                          const d = `M ${s1.x + 14} ${s1.y - 17} Q ${mx} ${cy} ${s2.x - 16} ${s2.y - 19}`;
                           return (
                             <g key={idx}>
                               <path
@@ -904,8 +1049,8 @@ export default function App() {
                         }
 
                         const mx = (s1.x + s2.x) / 2;
-                        const cy = s1.y + 42;
-                        const d = `M ${s1.x - 12} ${s1.y + R - 4} Q ${mx} ${cy} ${s2.x + 14} ${s2.y + R - 2}`;
+                        const cy = s1.y + 50;
+                        const d = `M ${s1.x - 14} ${s1.y + 17} Q ${mx} ${cy} ${s2.x + 16} ${s2.y + 19}`;
                         return (
                           <g key={idx}>
                             <path
@@ -932,7 +1077,6 @@ export default function App() {
 
                       {/* State circles */}
                       {currentMachine.states.map((s) => {
-                        const R = 19;
                         const cur = s.id === ashState;
                         const acc = currentMachine.accept.includes(s.id);
                         return (
@@ -957,10 +1101,11 @@ export default function App() {
                             )}
                             <text
                               x={s.x}
-                              y={s.y + 4}
+                              y={s.y + 3.5}
                               textAnchor="middle"
                               fill={cur ? '#ffffff' : '#18181b'}
-                              fontSize={s.id.length > 3 ? 9 : 11}
+                              fontSize={s.id.length > 4 ? 8.5 : 11}
+                              letterSpacing={s.id.length > 4 ? '-0.03em' : undefined}
                               fontWeight={700}
                               fontFamily="monospace"
                             >
@@ -977,9 +1122,11 @@ export default function App() {
                     <div className="text-zinc-700 break-all">
                       {ashError
                         ? ashError
-                        : ashTrace.length === 0
-                          ? `Start state: ${currentMachine.start}. Click Step or Run.`
-                          : ashTrace.join(' -> ')}
+                        : ashEmptyNote
+                          ? ashEmptyNote
+                          : continuousTrace
+                            ? continuousTrace
+                            : `Start state: ${currentMachine.start}. Click Step or Run.`}
                     </div>
                     <div className="flex gap-1">
                       {trimmedInput.split('').map((ch, idx) => {
@@ -1010,7 +1157,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => jumpToChapter(0)}
-              className="inline-flex items-center gap-1.5 hover:underline"
+              className="inline-flex items-center gap-1.5 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 rounded"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Intro</span>
@@ -1019,7 +1166,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => jumpToChapter(2)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 text-white hover:opacity-90"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
             >
               <span>Next: Projects</span>
               <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
@@ -1034,7 +1181,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[2] = el;
           }}
-          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#EA580C] text-white px-6 sm:px-14 py-6 sm:py-10 flex flex-col justify-between"
+          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#EA580C] text-white px-5 sm:px-14 xl:px-20 py-6 sm:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full space-y-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1063,13 +1210,16 @@ export default function App() {
                           href={p.repoUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs font-bold underline"
+                          className="text-xs font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 rounded"
                           style={{ color: p.accentColor }}
                         >
                           GitHub ↗
                         </a>
                       ) : p.repoPlaceholder ? (
-                        <span className="text-xs font-medium opacity-75">
+                        <span
+                          className="text-xs font-semibold opacity-80"
+                          style={{ color: p.accentColor }}
+                        >
                           {p.repoPlaceholder}
                         </span>
                       ) : null}
@@ -1088,11 +1238,11 @@ export default function App() {
             </div>
           </div>
 
-          <div className="max-w-5xl mx-auto w-full pt-5 flex items-center justify-between text-xs font-bold">
+          <div className="max-w-5xl mx-auto w-full pt-5 flex items-center justify-between gap-2 text-xs font-bold">
             <button
               type="button"
               onClick={() => jumpToChapter(1)}
-              className="inline-flex items-center gap-1.5 text-white hover:underline"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950/30 hover:bg-zinc-950/45 border border-white/40 text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to ash-lang Demo</span>
@@ -1101,7 +1251,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => jumpToChapter(3)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-zinc-950 hover:opacity-90"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-zinc-950 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <span>Next: Experience &amp; Contact</span>
               <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
@@ -1116,7 +1266,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[3] = el;
           }}
-          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#FACC15] text-zinc-950 px-6 sm:px-14 py-6 sm:py-10 flex flex-col justify-between"
+          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#FACC15] text-zinc-950 px-5 sm:px-14 xl:px-20 py-6 sm:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-4">
@@ -1152,19 +1302,19 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleCopyEmail}
-                  className={`w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors ${
+                  className={`w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                     copiedEmail
                       ? 'bg-[#10B981] text-white'
                       : 'bg-[#FACC15] text-zinc-950 hover:opacity-95'
                   }`}
                 >
                   {copiedEmail ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  <span>{copiedEmail ? 'Email copied to clipboard! ✓' : 'Copy Email'}</span>
+                  <span>{copiedEmail ? 'Email copied!' : 'Copy Email'}</span>
                 </button>
 
                 <a
                   href={`mailto:${EMAIL_ADDRESS}`}
-                  className="w-full py-2.5 rounded-xl border border-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors"
+                  className="w-full py-2.5 rounded-xl border border-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-2 hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
                 >
                   <Mail className="w-4 h-4" />
                   <span>Open Mail Client ↗</span>
@@ -1175,7 +1325,7 @@ export default function App() {
                     href={CV_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2 rounded-xl bg-white text-zinc-950 hover:bg-zinc-100"
+                    className="py-2 rounded-xl bg-white text-zinc-950 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
                   >
                     CV (PDF)
                   </a>
@@ -1183,7 +1333,7 @@ export default function App() {
                     href={GITHUB_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2 rounded-xl border border-white/30 hover:bg-white/10"
+                    className="py-2 rounded-xl border border-white/30 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
                   >
                     GitHub
                   </a>
@@ -1191,7 +1341,7 @@ export default function App() {
                     href={LINKEDIN_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2 rounded-xl border border-white/30 hover:bg-white/10"
+                    className="py-2 rounded-xl border border-white/30 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
                   >
                     LinkedIn
                   </a>
@@ -1204,7 +1354,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => jumpToChapter(2)}
-              className="inline-flex items-center gap-1.5 hover:underline"
+              className="inline-flex items-center gap-1.5 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 rounded"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Projects</span>
@@ -1213,7 +1363,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => jumpToChapter(0)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950 text-white hover:opacity-90"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950 text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950"
             >
               <ArrowLeft className="w-3.5 h-3.5 animate-swoosh-left" />
               <span>Back to Intro</span>
