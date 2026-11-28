@@ -286,6 +286,9 @@ export default function App() {
   const [ashStarted, setAshStarted] = useState<boolean>(false);
   const [ashError, setAshError] = useState<string | null>(null);
 
+  const isDesktopHorizontal = () =>
+    typeof window !== 'undefined' && window.innerWidth >= 768;
+
   const jumpToChapter = useCallback(
     (idx: number, updateHash = true, instant = false) => {
       const clamped = Math.max(0, Math.min(CHAPTERS.length - 1, idx));
@@ -304,11 +307,12 @@ export default function App() {
         const prefersReduced =
           typeof window !== 'undefined' &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        el.scrollIntoView({
-          behavior: instant || prefersReduced ? 'auto' : 'smooth',
-          inline: 'start',
-          block: 'nearest'
-        });
+        const behavior: ScrollBehavior = instant || prefersReduced ? 'auto' : 'smooth';
+        if (isDesktopHorizontal()) {
+          el.scrollIntoView({ behavior, inline: 'start', block: 'nearest' });
+        } else {
+          el.scrollIntoView({ behavior, block: 'start' });
+        }
       }
     },
     []
@@ -331,13 +335,12 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [jumpToChapter]);
 
-  // Track active chapter on horizontal scroll and keep URL hash updated
+  // Track active chapter on horizontal scroll (desktop) and vertical scroll (mobile)
   useEffect(() => {
     const track = trackRef.current;
-    if (!track) return;
 
-    const handleScroll = () => {
-      if (wheelLockRef.current) return;
+    const handleHorizontalScroll = () => {
+      if (!track || !isDesktopHorizontal() || wheelLockRef.current) return;
       const width = track.clientWidth || 1;
       const idx = Math.max(0, Math.min(CHAPTERS.length - 1, Math.round(track.scrollLeft / width)));
       if (idx !== activeChapterRef.current) {
@@ -350,17 +353,45 @@ export default function App() {
       }
     };
 
-    track.addEventListener('scroll', handleScroll, { passive: true });
-    return () => track.removeEventListener('scroll', handleScroll);
+    const handleVerticalScroll = () => {
+      if (isDesktopHorizontal()) return;
+      const anchorY = 120;
+      let currentIdx = 0;
+      for (let i = 0; i < chapterRefs.current.length; i++) {
+        const el = chapterRefs.current[i];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= anchorY) {
+          currentIdx = i;
+        }
+      }
+      if (currentIdx !== activeChapterRef.current) {
+        activeChapterRef.current = currentIdx;
+        setActiveChapter(currentIdx);
+        const targetHash = `#${CHAPTERS[currentIdx].slug}`;
+        if (window.location.hash !== targetHash) {
+          window.history.replaceState(null, '', targetHash);
+        }
+      }
+    };
+
+    track?.addEventListener('scroll', handleHorizontalScroll, { passive: true });
+    window.addEventListener('scroll', handleVerticalScroll, { passive: true });
+    return () => {
+      track?.removeEventListener('scroll', handleHorizontalScroll);
+      window.removeEventListener('scroll', handleVerticalScroll);
+    };
   }, []);
 
-  // Sticky single-flick wheel navigation across horizontal chapters
+  // Sticky single-flick wheel navigation across horizontal chapters (desktop md+ only)
   // Allows native vertical scrolling when an active chapter overflows vertically
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
 
     const handleWheel = (e: WheelEvent) => {
+      if (!isDesktopHorizontal()) return;
+
       const section = chapterRefs.current[activeChapterRef.current];
       const isVerticalGesture = Math.abs(e.deltaY) > Math.abs(e.deltaX);
 
@@ -390,9 +421,10 @@ export default function App() {
     return () => track.removeEventListener('wheel', handleWheel);
   }, [jumpToChapter]);
 
-  // Keyboard Left / Right arrow navigation across chapters
+  // Keyboard Left / Right arrow navigation across chapters (desktop md+ only)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isDesktopHorizontal()) return;
       const tag = (document.activeElement?.tagName || '').toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
@@ -556,11 +588,11 @@ export default function App() {
   const R = 22;
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-zinc-950 text-zinc-900">
+    <div className="min-h-[100dvh] md:h-[100dvh] w-full md:overflow-hidden flex flex-col bg-zinc-950 text-zinc-900">
       {/* =====================================================================
           TOP NAVIGATION BAR
       ===================================================================== */}
-      <header className="shrink-0 z-40 h-14 bg-zinc-950 text-white border-b border-zinc-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+      <header className="sticky top-0 md:static shrink-0 z-40 h-14 bg-zinc-950 text-white border-b border-zinc-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
@@ -609,17 +641,20 @@ export default function App() {
       </header>
 
       {/* =====================================================================
-          FLOATING HCI DIRECTIONAL EDGE ARROWS (Compact at xl, label at 2xl)
+          FLOATING HCI DIRECTIONAL EDGE ARROWS (Desktop xl+, symmetric circles)
       ===================================================================== */}
       {activeChapter > 0 && (
         <button
           type="button"
           onClick={() => jumpToChapter(activeChapter - 1)}
-          title="Previous section"
-          aria-label="Scroll left to previous section"
-          className="hidden xl:flex fixed left-3 top-1/2 -translate-y-1/2 z-30 items-center justify-center w-10 h-10 rounded-full bg-zinc-950/85 text-white border border-white/25 shadow-lg hover:bg-zinc-950 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
+          title={`Previous: ${CHAPTERS[activeChapter - 1].label}`}
+          aria-label={`Scroll left to ${CHAPTERS[activeChapter - 1].label}`}
+          className="group hidden xl:flex fixed left-4 top-1/2 -translate-y-1/2 z-30 items-center justify-center w-11 h-11 rounded-full bg-zinc-950/85 text-white border border-white/25 shadow-lg hover:bg-zinc-950 hover:scale-105 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
         >
-          <ArrowLeft className="w-4 h-4 animate-swoosh-left" />
+          <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+          <span className="pointer-events-none absolute left-full ml-2.5 px-2.5 py-1 rounded-lg bg-zinc-950 text-white text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-md border border-white/15">
+            {CHAPTERS[activeChapter - 1].label}
+          </span>
         </button>
       )}
 
@@ -629,21 +664,21 @@ export default function App() {
           onClick={() => jumpToChapter(activeChapter + 1)}
           title={`Next: ${CHAPTERS[activeChapter].nextLabel}`}
           aria-label={`Scroll right to ${CHAPTERS[activeChapter].nextLabel}`}
-          className="hidden xl:flex fixed right-3 top-1/2 -translate-y-1/2 z-30 items-center justify-center w-10 h-10 2xl:w-auto 2xl:gap-2 2xl:pl-3.5 2xl:pr-3 2xl:py-2 rounded-full bg-zinc-950/90 text-[#FACC15] border border-white/25 shadow-xl hover:bg-zinc-950 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
+          className="group hidden xl:flex fixed right-4 top-1/2 -translate-y-1/2 z-30 items-center justify-center w-11 h-11 rounded-full bg-zinc-950/90 text-[#FACC15] border border-white/25 shadow-lg hover:bg-zinc-950 hover:scale-105 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
         >
-          <span className="hidden 2xl:inline text-xs font-bold">
+          <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+          <span className="pointer-events-none absolute right-full mr-2.5 px-2.5 py-1 rounded-lg bg-zinc-950 text-[#FACC15] text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-md border border-white/15">
             {CHAPTERS[activeChapter].nextLabel}
           </span>
-          <ArrowRight className="w-4 h-4 animate-swoosh-right" />
         </button>
       )}
 
       {/* =====================================================================
-          HORIZONTAL COLOUR-BLOCK CHAPTER TRACK
+          CHAPTER TRACK (Vertical stack on mobile, horizontal snap on md+)
       ===================================================================== */}
       <main
         ref={trackRef}
-        className="no-scrollbar flex-1 h-[calc(100vh-56px)] flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory scroll-smooth"
+        className="flex-1 flex flex-col md:flex-row md:h-[calc(100dvh-56px)] md:overflow-x-auto md:overflow-y-hidden md:snap-x md:snap-mandatory md:scroll-smooth no-scrollbar"
       >
         {/* -----------------------------------------------------------------
             PAGE 1: INTRO (Electric Cobalt Blue + Sunny Yellow)
@@ -652,7 +687,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[0] = el;
           }}
-          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#1D4ED8] text-white px-5 sm:px-14 xl:px-20 py-8 sm:py-12 flex flex-col justify-between"
+          className="w-full min-h-[calc(100dvh-56px)] md:min-h-0 md:w-screen md:min-w-full md:h-full md:overflow-y-auto md:no-scrollbar md:snap-start md:snap-always shrink-0 bg-[#1D4ED8] text-white px-5 sm:px-14 xl:px-20 py-12 md:py-12 flex flex-col justify-center md:justify-between"
         >
           <div className="my-auto max-w-4xl mx-auto w-full grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10 items-center">
             <div className="md:col-span-4 flex justify-center md:justify-start">
@@ -694,10 +729,10 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => jumpToChapter(1)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FACC15] text-zinc-950 text-xs font-bold hover:opacity-95 transition-opacity shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FACC15] text-zinc-950 text-xs font-bold hover:opacity-95 transition-opacity shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <span>Try ash-lang Demo</span>
-                  <ArrowRight className="w-4 h-4 animate-swoosh-right" />
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
                 </button>
 
                 <a
@@ -749,17 +784,16 @@ export default function App() {
             </div>
           </div>
 
-          {/* HCI Clear Horizontal Scroll Cue at Bottom Right */}
-          <div className="max-w-4xl mx-auto w-full pt-6 flex items-center justify-end">
+          {/* Bottom Horizontal Scroll Cue (Tablet/Laptop md..lg only; xl+ uses edge arrows, mobile scrolls vertically) */}
+          <div className="hidden md:flex xl:hidden max-w-4xl mx-auto w-full pt-6 items-center justify-end">
             <button
               type="button"
               onClick={() => jumpToChapter(1)}
-              className="inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl sm:rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
+              className="group inline-flex items-center gap-3 px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FACC15]"
             >
-              <span className="sm:hidden">Scroll sideways · Next: ash-lang</span>
-              <span className="hidden sm:inline">Scroll sideways to explore · Next: ash-lang Demo</span>
+              <span>Scroll sideways to explore · Next: ash-lang Demo</span>
               <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#FACC15] text-zinc-950 shrink-0">
-                <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
+                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
               </span>
             </button>
           </div>
@@ -772,7 +806,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[1] = el;
           }}
-          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#ECFDF5] text-zinc-900 px-5 sm:px-14 xl:px-20 py-6 sm:py-10 flex flex-col justify-between"
+          className="w-full md:w-screen md:min-w-full md:h-full md:overflow-y-auto md:no-scrollbar md:snap-start md:snap-always shrink-0 bg-[#ECFDF5] text-zinc-900 px-5 sm:px-14 xl:px-20 py-12 md:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full space-y-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -1153,23 +1187,23 @@ export default function App() {
             </div>
           </div>
 
-          <div className="max-w-5xl mx-auto w-full pt-5 flex items-center justify-between text-xs font-bold text-zinc-800">
+          <div className="hidden md:flex xl:hidden max-w-5xl mx-auto w-full pt-5 items-center justify-between text-xs font-bold text-zinc-800">
             <button
               type="button"
               onClick={() => jumpToChapter(0)}
-              className="inline-flex items-center gap-1.5 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 rounded"
+              className="group inline-flex items-center gap-1.5 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 rounded"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
               <span>Back to Intro</span>
             </button>
 
             <button
               type="button"
               onClick={() => jumpToChapter(2)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
+              className="group inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900 text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900"
             >
               <span>Next: Projects</span>
-              <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
+              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
             </button>
           </div>
         </section>
@@ -1181,7 +1215,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[2] = el;
           }}
-          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#EA580C] text-white px-5 sm:px-14 xl:px-20 py-6 sm:py-10 flex flex-col justify-between"
+          className="w-full md:w-screen md:min-w-full md:h-full md:overflow-y-auto md:no-scrollbar md:snap-start md:snap-always shrink-0 bg-[#EA580C] text-white px-5 sm:px-14 xl:px-20 py-12 md:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full space-y-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1238,23 +1272,23 @@ export default function App() {
             </div>
           </div>
 
-          <div className="max-w-5xl mx-auto w-full pt-5 flex items-center justify-between gap-2 text-xs font-bold">
+          <div className="hidden md:flex xl:hidden max-w-5xl mx-auto w-full pt-5 items-center justify-between gap-2 text-xs font-bold">
             <button
               type="button"
               onClick={() => jumpToChapter(1)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950/30 hover:bg-zinc-950/45 border border-white/40 text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950/30 hover:bg-zinc-950/45 border border-white/40 text-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
               <span>Back to ash-lang Demo</span>
             </button>
 
             <button
               type="button"
               onClick={() => jumpToChapter(3)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-zinc-950 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="group inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white text-zinc-950 hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <span>Next: Experience &amp; Contact</span>
-              <ArrowRight className="w-3.5 h-3.5 animate-swoosh-right" />
+              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
             </button>
           </div>
         </section>
@@ -1266,7 +1300,7 @@ export default function App() {
           ref={(el) => {
             chapterRefs.current[3] = el;
           }}
-          className="w-screen min-w-full h-[calc(100vh-56px)] overflow-y-auto no-scrollbar snap-start snap-always shrink-0 bg-[#FACC15] text-zinc-950 px-5 sm:px-14 xl:px-20 py-6 sm:py-10 flex flex-col justify-between"
+          className="w-full md:w-screen md:min-w-full md:h-full md:overflow-y-auto md:no-scrollbar md:snap-start md:snap-always shrink-0 bg-[#FACC15] text-zinc-950 px-5 sm:px-14 xl:px-20 py-12 pb-16 md:py-10 flex flex-col justify-between"
         >
           <div className="my-auto max-w-5xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-4">
@@ -1350,22 +1384,22 @@ export default function App() {
             </div>
           </div>
 
-          <div className="max-w-5xl mx-auto w-full pt-5 flex items-center justify-between text-xs font-bold text-zinc-900">
+          <div className="hidden md:flex xl:hidden max-w-5xl mx-auto w-full pt-5 items-center justify-between text-xs font-bold text-zinc-900">
             <button
               type="button"
               onClick={() => jumpToChapter(2)}
-              className="inline-flex items-center gap-1.5 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 rounded"
+              className="group inline-flex items-center gap-1.5 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 rounded"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
               <span>Back to Projects</span>
             </button>
 
             <button
               type="button"
               onClick={() => jumpToChapter(0)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950 text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950"
+              className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-zinc-950 text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950"
             >
-              <ArrowLeft className="w-3.5 h-3.5 animate-swoosh-left" />
+              <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
               <span>Back to Intro</span>
             </button>
           </div>
